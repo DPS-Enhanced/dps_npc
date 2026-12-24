@@ -2,7 +2,7 @@
 
 The shared core for DPS NPC scripts, for Qbox servers on FiveM for GTAV Enhanced.
 
-**Status:** Not yet started on a server. Not yet tested in game.
+**Status:** Starts clean. Not yet tested in game.
 
 ## What it is for
 
