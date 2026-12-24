@@ -1,0 +1,224 @@
+# dps_npc
+
+The shared core for DPS NPC scripts, for Qbox servers on FiveM for GTAV Enhanced.
+
+**Status:** Not yet started on a server. Not yet tested in game.
+
+## What it is for
+
+Four DPS scripts put NPCs in the world: recurring criminals, gang crews, ambient peds to loot,
+and talking characters. Each kept its own gang list, its own idea of what is in a ped's pockets
+and its own ped count. `dps_npc` is the one place for those things.
+
+| Part | What it gives |
+|---|---|
+| Gang list | One list of gangs, with every old name resolving to one id |
+| Roster | The 25 recurring characters, and whether each is around, jailed or dead |
+| Registry | Which peds a DPS script manages, who owns each, and who is busy with it |
+| Pockets | One generator, so a ped carries the same things whoever looks |
+| Alerts | Police calls about NPCs, rate limited by area |
+| Budget | One ped count for an area and one for the server, shared by every NPC script |
+
+It does nothing visible by itself. It spawns no ped, draws nothing and has no database table.
+
+```lua
+-- A script that spawned a gang member tells the others about it:
+exports.dps_npc:Register(netId, { type = 'gang_member', gang = 'ballas' })
+
+-- A script that loots asks once, and hands out what it gets:
+local items = exports.dps_npc:ClaimPockets(netId, source)
+```
+
+## Install
+
+1. Put this folder in your server's `resources`.
+2. `ensure dps_npc` after `ox_lib`, `ox_inventory` and `dps_core`, and before the NPC scripts.
+3. Look for this line in the console:
+
+```
+[dps_npc] v0.1.0 ready: 8 gangs, 25 characters, 18 pocket categories
+```
+
+Needs `ox_lib`, `ox_inventory` and `dps_core`.
+
+## Settings
+
+In `server.cfg`. Both are read each time a script asks for budget, so a change needs no restart.
+
+`dps_npc_area_cap` is the most NPC script peds in one area (within 150 m). `dps_npc_total_cap` is the most on the whole server.
+
+```cfg
+set dps_npc_area_cap 12
+set dps_npc_total_cap 60
+```
+
+## The staff command
+
+| Command | What it does |
+|---|---|
+| `/npcstatus` | Staff only (`group.admin`). Shows the registered peds, the budget in use and the characters away. |
+
+## The calls
+
+Most calls that can fail return `false` or `nil`, and then the reason as a second value. `Get` and `IsManaged` give no reason, and `BudgetRequest` answers with `granted = 0`:
+
+```lua
+local ok, reason = exports.dps_npc:Register(netId, info)
+```
+
+**Who is calling is read from the call.** The owner of a ped, the holder of a busy ped and the
+owner of a budget ticket are the resource that made the call. A script cannot act under another
+script's name.
+
+**A player's game cannot reach the server calls.** There is no net event in this resource.
+
+### Server: the registry
+
+| Call | Returns | What it does |
+|---|---|---|
+| `Register(netId, info)` | `true` or `false` | Registers a ped, or updates it when the same resource calls again |
+| `Get(netId)` | a table, or `nil` | What is known about a registered ped |
+| `IsManaged(netId)` | `true` or `false` | Has a DPS script registered that ped? |
+| `SetBusy(netId, by?)` | `true` or `false` | Holds a ped for the calling resource. `by` is a short name for what it is held for. |
+| `ClearBusy(netId)` | `true` or `false` | Lets it go. Only the holder or the owner may. |
+| `Remove(netId)` | `true` or `false` | Takes a ped off the registry. Only the owner may. |
+
+`info`:
+
+| Field | Meaning |
+|---|---|
+| `type` | What kind of NPC it is, as a short name, for example `'gang_member'`. Needed. |
+| `gang` | A gang id, or any name that gang has gone by |
+| `characterId` | A recurring character's id. Their gang is filled in when `gang` is left out. |
+| `lootable` | `false` to keep its pockets shut. Default `true`. |
+| `friskable` | `false` to refuse a frisk. Default `true`. |
+| `lootProfile` | A pocket category, for example `'business'`. Left out, the gang or the model decides. |
+
+- The ped must exist, be a ped and not be a player.
+- A ped is taken off by itself when it leaves the game, and when the resource that registered
+  it stops. A resource that stops also lets go of every ped it held.
+- A registered ped carries a state value, `dps_npc`, for a player's game to read: `owner`,
+  `type`, `gang`, `characterId`, `lootable`, `friskable` and `busy`. It is a copy. The server
+  never reads it back.
+
+### Server: pockets
+
+| Call | Returns | What it does |
+|---|---|---|
+| `Pockets(netId)` | a list, then `true` once emptied | What the ped was carrying. The same answer every time. |
+| `PeekPockets(netId)` | a list, or `nil` | What is in them right now, for a frisk. Takes nothing. |
+| `ClaimPockets(netId, src)` | a list once, then `nil` | Empties them. The caller hands the items out. |
+
+A list is `{ { name = 'wallet', count = 1 }, ... }`.
+
+- Works for any ped that is not a player. It does not have to be registered.
+- Pockets are made the first time anyone asks, and kept until the ped leaves the game.
+- One or two different things, one of each.
+- The category comes from the ped's `lootProfile`, else `'gang'` when it has a gang, else from
+  its model, else `'default'`.
+- Never in a pocket: weapons, ammunition, drugs, armour, phones, laptops, bank cards, marked
+  bills, casino chips and medical kits. Also nothing the inventory does not know, and nothing
+  heavier than 500 g.
+- `ClaimPockets` gives the items once. Whether they were claimed is kept on the server only, so
+  it cannot be claimed twice, also not after `Remove`. The mark is in memory: a restart of
+  `dps_npc` forgets it.
+- `ClaimPockets` refuses a ped registered with `lootable = false`, and one held by another
+  resource. `PeekPockets` refuses one registered with `friskable = false`.
+- `ClaimPockets` believes its caller. Check first that the player is next to the ped and may
+  take from it.
+- The tables are in `data/pockets.lua` and load on the server only.
+
+### Server: alerts
+
+| Call | Returns | What it does |
+|---|---|---|
+| `Alert(call)` | call id, or `false` | Raises a call through `dps_core`, unless that part of the map has had its share |
+
+`call` is what `exports.dps_core:Dispatch` takes. `coords` is needed. `priority` 1 is the most
+urgent, and 3 is used when it is left out.
+
+The map is cut into squares of 200 m. One square gets at most 3 calls in 10 minutes, and at
+least 2 minutes apart.
+
+### Server: budget
+
+| Call | Returns | What it does |
+|---|---|---|
+| `BudgetRequest(areaKey, coords, count)` | `{ granted = n, ticket = id }` | Asks for room to spawn `count` peds. Grants as many as fit. |
+| `BudgetRelease(ticket, count?)` | `true` or `false` | Hands a ticket back, or `count` peds of it |
+| `BudgetStatus()` | a table | The budget in use, by resource and by area |
+
+- `granted` can be less than asked, or 0. With 0 there is no ticket.
+- An area is every ticket with the same `areaKey`, and every ticket within 150 m of `coords`.
+- A ticket belongs to the resource that asked. Its tickets are taken back when it stops.
+
+### Server: recurring characters
+
+| Call | Returns | What it does |
+|---|---|---|
+| `IsCharacterAvailable(id)` | `true` or `false` | Is the character around? `false` comes with `'jailed'` or `'dead'`. |
+| `SetCharacterJailed(id, minutes)` | `true` or `false` | Jails the character for that long |
+| `SetCharacterDead(id, minutes)` | `true` or `false` | The character is dead for that long |
+| `ActiveCharacters()` | a list of ids | The characters who are around right now |
+
+- `minutes` is a whole number from 1 to 10080, which is one week.
+- Kept in memory only. A restart brings everyone back.
+- Jailing is reported through `dps_core` as `npc.character_jailed`, and a return, from jail or
+  from death, as `npc.character_released`.
+
+### Client
+
+| Call | Returns | What it does |
+|---|---|---|
+| `RegisterLocal(entity, info)` | `true` or `false` | Registers a ped that exists only on this player's game |
+| `RemoveLocal(entity)` | `true` or `false` | Takes it off. Only the owner may. |
+| `IsManaged(entity)` | a table, or `nil` | What is known about a ped: the local entry, or the `dps_npc` state value of a networked ped |
+
+- `info` is the same as for `Register`, but `lootProfile` is not checked here.
+- A ped that exists only on one game has no pockets. Those are kept on the server.
+- An entry goes when its ped is gone, and when the resource that registered it stops.
+
+### Both sides: the data
+
+Loaded as the global `DpsNpc`. To use it, add the files to your manifest:
+
+```lua
+shared_scripts {
+    '@dps_npc/shared/util.lua',
+    '@dps_npc/shared/gangs.lua',
+    '@dps_npc/shared/roster.lua',
+}
+```
+
+| Name | What it is |
+|---|---|
+| `DpsNpc.Gangs` | The gangs by id: `ballas`, `vagos`, `families`, `triads`, `lost_mc`, `marabunta`, `cartel`, `mob` |
+| `DpsNpc.GangId(name)` | The id for any name a gang has gone by, such as `'lostmc'` or `'Lost MC'`. `nil` when unknown. |
+| `DpsNpc.Territories` | Empty for now |
+| `DpsNpc.Roster.pool` | The 25 recurring characters |
+| `DpsNpc.Roster.personalities` | How each personality behaves |
+| `DpsNpc.Roster.GetById(id)` | One character |
+| `DpsNpc.Roster.GetByName(firstname, lastname)` | One character |
+| `DpsNpc.Roster.GetBySpecialty(specialty)` | A list of characters |
+| `DpsNpc.Roster.GetIntelSources()` | The characters who can give intel |
+| `DpsNpc.Roster.GetPersonality(name)` | One personality |
+| `DpsNpc.Roster.GetByArea(area)` | The characters who live in that part of the map |
+| `DpsNpc.Roster.GetCount()` | How many characters there are |
+
+A gang has `label`, `aliases`, `models`, `vehicles`, `weapons`, `scenarios`, `combatStyle`,
+`corners` (does it stand on street corners) and `driveBys` (does it do drive-bys). The Italian
+Mob has no `combatStyle` yet and its `models`, `vehicles`, `weapons` and `scenarios` are empty
+lists, so check a list has entries before picking from it.
+
+## Credit
+
+- The recurring characters come from [dps-badpeds](https://github.com/DPS-Enhanced/dps_badpeds).
+- The gang data comes from [dps-gangwars](https://github.com/DPS-Enhanced/dps_gangwars).
+- The loot categories come from [dps-lootpeds](https://github.com/DPS-Enhanced/dps_lootpeds),
+  which is based on [mh-lootpeds](https://github.com/MaDHouSe79/mh-lootpeds) by MaDHouSe,
+  GPL-3.0.
+
+## Recent changes
+
+- **0.1.0** First version: the gang list, the roster, the registry, pockets, alerts and the
+  budget. Not seen in game yet.
