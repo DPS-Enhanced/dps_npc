@@ -137,12 +137,21 @@ local roles = {
     cleaner = { m = { 'broom' }, f = { 'broom' }, rest = { 2000, 5000 }, does = { { 'idle', 1 }, { { 'left', 'right' }, 3 }, { 'left', 2 }, { 'right', 2 } } },
     reader = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 400, 1500 }, does = { { 'board', 6 }, { { 'board', 'watch' }, 2 }, { 'idle', 1 } } },
     coffee = { m = { 'coffee' }, f = { 'coffee' }, rest = { 2500, 7000 }, does = { { 'idle', 6 }, { 'left', 2 }, { 'right', 2 }, { 'board', 1 } } },
+    -- nothing in hand: these are networked peds, and what somebody holds is only seen on one game
+    mob = { m = { 'm_loose', 'm_shift', 'm_crossed', 'm_easy' }, f = { 'f_crossed', 'f_side' }, rest = { 1500, 5000 }, does = {
+        { 'idle', 6 }, { { 'left', 'right' }, 4 }, { 'around', 2 }, { 'hands', 2 }, { 'knuckles', 1 }, { 'chin', 2 }, { 'neck', 1 }, { 'nose', 1 }, { 'watch', 1 } } },
     guard = { m = { 'guard', 'guard_belt' }, f = { 'f_crossed' }, rest = { 2500, 7000 }, does = {
         { 'idle', 5 }, { { 'left', 'right' }, 5 }, { 'around', 3 }, { 'left', 2 }, { 'right', 2 }, { 'watch', 1 }, { 'neck', 1 }, { 'nose', 1 } } },
     seated = { m = { 'm_seat' }, f = { 'f_seat' }, rest = { 2500, 9000 }, does = {
         { 'idle', 6 }, { 'text', 3 }, { 'call', 1 }, { 'left', 2 }, { 'right', 2 }, { 'down', 1 }, { { 'watch', 'left' }, 1 }, { 'hair', 1 }, { 'nose', 1 }, { 'eyes', 1 } } },
     -- two people with the same seed, side 1 and side 2: they take turns to speak
-    talker = { m = { 'm_loose', 'm_shift', 'm_crossed' }, f = { 'f_side', 'f_hold', 'f_crossed' } },
+    talker = { talk = true, m = { 'm_loose', 'm_shift', 'm_crossed' }, f = { 'f_side', 'f_hold', 'f_crossed' } },
+    -- the same at a table
+    diner = { talk = true, m = { 'm_seat' }, f = { 'f_seat' } },
+    waiter = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 800, 2500 }, does = {
+        { 'write', 5 }, { 'idle', 2 }, { { 'left', 'right' }, 2 }, { 'down', 1 } } },
+    kid = { m = { 'm_loose', 'm_shift' }, f = { 'f_side' }, rest = { 800, 3000 }, does = {
+        { 'idle', 5 }, { 'left', 3 }, { 'right', 3 }, { 'down', 2 }, { 'around', 1 } } },
 }
 
 local talk = {

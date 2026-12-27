@@ -2,7 +2,7 @@
 
 The shared core for DPS NPC scripts, for Qbox servers on FiveM for GTAV Enhanced.
 
-**Status:** Not yet started on a server. Not yet tested in game.
+**Status:** Starts clean on the DPS test server. Not yet tested in game.
 
 ## What it is for
 
@@ -18,9 +18,10 @@ and its own ped count. `dps_npc` is the one place for those things.
 | Pockets | One generator, so a ped carries the same things whoever looks |
 | Alerts | Police calls about NPCs, rate limited by area |
 | Life | NPCs that behave like people: a role, a stance, and small things done once |
+| Streets | A neighbourhood full of people who change with the hour. First one: Little Italy |
 | Budget | One ped count for an area and one for the server, shared by every NPC script |
 
-It does nothing visible by itself: a script has to hand it a ped. It spawns no ped, draws nothing and has no database table.
+Apart from the streets it does nothing visible by itself: a script has to hand it a ped. It draws nothing and has no database table.
 
 ```lua
 -- A script that spawned a gang member tells the others about it:
@@ -192,7 +193,7 @@ exports.dps_npc:Live(ped, { role = 'commuter', seed = 4711 })
 | `Act(ped, name)` | milliseconds, or `false` | Does something now, once: `machine` (choose, pay, take the ticket) or `buttons` (a drinks machine) |
 | `IsLiving(ped)` | `true` or `false` | `true` once the ped is in the stance: the moment to show somebody made out of sight |
 
-- Roles: `waiting`, `commuter`, `tired`, `tourist`, `hustler`, `clerk`, `guard`, `seated`, `info`
+- Roles: `waiter`, `kid`, `mob` (nothing in hand, so it is safe on a networked ped), `diner` (as `talker`, on a seat), `waiting`, `commuter`, `tired`, `tourist`, `hustler`, `clerk`, `guard`, `seated`, `info`
   (at a desk), `sweeper` and `cleaner` (with a broom), `coffee`, `reader` (looks up at a board), and
   `talker` for two people with the same `seed` and `side` 1 and 2, who take turns to speak.
 - What comes when is rolled from `seed` and the server's clock. Give the same seed in every
@@ -203,6 +204,31 @@ exports.dps_npc:Live(ped, { role = 'commuter', seed = 4711 })
 - The stances, moves and roles are in `data/life.lua`. Their lengths and the legs were measured
   in the game's own files, so nobody stands in a sitting pose.
 - It only plays animations. Placing the ped on the floor or the seat is up to the script.
+
+### Streets
+
+A street is a neighbourhood with people of its own. The first is Little Italy, for the
+`ykn_little_italy` map: `data/streets/little_italy.lua` says who, where and when, and
+`little_italy_ways.lua` holds 509 measured points people can walk over.
+
+| Game time | Who is out |
+|---|---|
+| 2 AM to 7 AM | About 8, men mostly from the mob list |
+| 7 AM to 11 AM | About 20 to 26 |
+| 11 AM to 8 PM | About 30, with a family at one long table and two kids |
+| 8 PM to 2 AM | About 22 to 26, with a line at the club door |
+
+- Eight regulars come at their own hours, the same faces every day: four old men at cards, a
+  grandmother, a woman on a bench, a waiter and a street sweeper. Everybody else changes with the time
+  of day, and every five minutes while nobody is within 230 m.
+- Nobody is out twice, and nobody looks like a member of the crew in `dps_gangwars`.
+- The server sends one list. Every game makes the people itself, within 62 m of the player, from
+  the same seed and clock, so all players see the same person in the same place.
+- A person is made hidden, set on the floor or the seat, checked, and only then shown.
+- When a player within 130 m of the middle has a gun out, everybody within 60 m of it runs. They come back 90
+  seconds after the last gun was seen. The server checks the gun and the place itself.
+- The two kids are only there by day, one beside a parent and one playing next to the family's table.
+- The models include add-on and replaced peds of the DPS server. Change the lists for another server.
 
 ### Both sides: the data
 
@@ -246,6 +272,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.4.0** Streets: Little Italy has people. New roles `waiter`, `kid`, `mob` and `diner`. Not seen in game yet.
 - **0.3.0** `Act`: use a machine now. Roles for customer service, cleaning and coffee. `Rest` can leave
   a broom in the hand for a walk. Not seen in game yet.
 - **0.2.1** Everybody near each other does something different. Not seen in game yet.

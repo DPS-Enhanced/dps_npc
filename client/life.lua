@@ -113,7 +113,7 @@ local function makePlan(p, block)
     if LIFE.stances[first].carry or LIFE.stances[second].carry then second = first end
     local roll = dice(p.seed, block, p.side or 0)
     local stance = LIFE.stances[roll(2) == 1 and first or second]
-    if p.role == 'talker' then return { block = block, stance = stance, list = talkPlan(p, block) } end
+    if role.talk then return { block = block, stance = stance, list = talkPlan(p, block) } end
 
     local total = 0
     for _, d in ipairs(role.does) do total = total + d[2] end
@@ -161,7 +161,7 @@ end
 local function isTaken(p, step, others)
     local mine, key, phones = p.plan.block * BLOCK + step.at - p.offset, keyOf(step), 0
     for _, q in ipairs(others) do
-        for _, s in ipairs(q.plan and q.role ~= 'talker' and q.plan.list or {}) do
+        for _, s in ipairs(q.plan and not LIFE.roles[q.role].talk and q.plan.list or {}) do
             if keyOf(s) == key then
                 local ahead = mine - (q.plan.block * BLOCK + s.at - q.offset)
                 if ahead > 0 or ahead == 0 and q.seed < p.seed then
@@ -377,7 +377,7 @@ local function live(p, ped, clock, now)
     while list[p.next] and into > list[p.next].at + LATE do p.next = p.next + 1 end
     local step = list[p.next]
     if not step or into < step.at then return end
-    if p.role ~= 'talker' and not step.sure then
+    if not LIFE.roles[p.role].talk and not step.sure then
         local at, others = GetEntityCoords(ped), {}
         for other, q in pairs(lives) do
             if other ~= ped and DoesEntityExist(other) and #(GetEntityCoords(other) - at) < NEAR then others[#others + 1] = q end
@@ -428,13 +428,12 @@ end
 ---@param who { role: string, seed: integer, side: integer? } side: 1 or 2, for two talkers with the same seed
 ---@return boolean ok
 ---@return string? reason why not
-exports('Live', function(ped, who)
-    local owner = GetInvokingResource()
-    if not owner then return false, 'only another resource can do this' end
+local function liveAs(owner, ped, who)
     if type(ped) ~= 'number' or not DoesEntityExist(ped) or not IsEntityAPed(ped) or IsPedAPlayer(ped) then return false, 'ped must be a ped that is not a player' end
     if type(who) ~= 'table' or not LIFE.roles[who.role] then return false, 'who.role is not a known role' end
     if math.type(who.seed) ~= 'integer' then return false, 'who.seed must be a whole number' end
-    if who.role == 'talker' and who.side ~= 1 and who.side ~= 2 then return false, 'a talker needs side 1 or 2' end
+    local talks = LIFE.roles[who.role].talk
+    if talks and who.side ~= 1 and who.side ~= 2 then return false, 'somebody who talks needs side 1 or 2' end
     local before = lives[ped]
     if before and before.owner ~= owner then return false, ('that ped belongs to %s'):format(before.owner) end
     if before and before.role == who.role and before.seed == who.seed and before.side == who.side then
@@ -444,19 +443,24 @@ exports('Live', function(ped, who)
     end
     forget(ped, true)
     lives[ped] = { owner = owner, role = who.role, seed = who.seed, side = who.side, sex = IsPedMale(ped) and 'm' or 'f',
-        offset = who.role == 'talker' and 0 or dice(who.seed, 3)(0, BLOCK - 1), dicts = {}, looked = 0,
+        offset = talks and 0 or dice(who.seed, 3)(0, BLOCK - 1), dicts = {}, looked = 0,
         carried = before and before.carried, carrying = before and before.carrying }
     run()
     return true
+end
+exports('Live', function(ped, who)
+    local owner = GetInvokingResource()
+    if not owner then return false, 'only another resource can do this' end
+    return liveAs(owner, ped, who)
 end)
 
 ---Stops it, and takes away what is in their hands. The stance stays until the ped is given something else.
 ---@param ped integer
 ---@param keep boolean? true: what they always carry stays in the hand, for a walk; `Live` picks it up again
 ---@return boolean stopped
-exports('Rest', function(ped, keep)
+local function restAs(owner, ped, keep)
     local p = lives[ped]
-    if not p or p.owner ~= GetInvokingResource() then return false end
+    if not p or p.owner ~= owner then return false end
     if DoesEntityExist(ped) then
         ClearPedSecondaryTask(ped)
         TaskClearLookAt(ped)
@@ -468,7 +472,8 @@ exports('Rest', function(ped, keep)
         forget(ped)
     end
     return true
-end)
+end
+exports('Rest', function(ped, keep) return restAs(GetInvokingResource(), ped, keep) end)
 
 ---Does something now, once, and goes back to living. The ped must live already.
 ---@param ped integer
@@ -492,10 +497,20 @@ end)
 ---True once the ped is in their stance: the moment to show somebody made out of sight.
 ---@param ped integer
 ---@return boolean ready
-exports('IsLiving', function(ped)
+local function isLiving(ped)
     local p = lives[ped]
     return p ~= nil and p.ready == true
-end)
+end
+exports('IsLiving', isLiving)
+
+-- The same for client/street.lua, which is part of this resource.
+local OWN = GetCurrentResourceName()
+Life = {
+    Live = function(ped, who) return liveAs(OWN, ped, who) end,
+    Rest = function(ped, keep) return restAs(OWN, ped, keep) end,
+    IsLiving = isLiving,
+    Dice = dice,
+}
 
 AddEventHandler('onResourceStop', function(resource)
     for ped, p in pairs(lives) do
