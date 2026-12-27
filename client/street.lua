@@ -33,12 +33,22 @@ local function floorAt(x, y, known)
     return hit and math.abs(at.z - known) < 0.3 and at.z or nil
 end
 
--- Face, hair and colours differ; the cut of the clothes stays the one in the photo, fully dressed.
-local function dress(ped, roll)
+-- The floor of a truck or a stand. nil until it has loaded.
+local function floorInside(x, y, known)
+    local hit, at = probe(x, y, known + 0.5, x, y, known - 0.5, WORLD + THINGS)
+    return hit and math.abs(at.z - known) < 0.12 and at.z or nil
+end
+
+-- Face, hair, clothes and colours differ. `face` and `clothes` are dice of their own, so a regular keeps
+-- the face in other clothes. Without `clothes` the cut stays the one in the photo: the kids.
+local CLOTHES <const> = { [3] = true, [4] = true, [6] = true, [11] = true }
+local function dress(ped, face, clothes)
     for part = 0, 11 do
         local kinds = GetNumberOfPedDrawableVariations(ped, part)
         if kinds > 0 then
-            local kind = (part == 0 or part == 2) and roll(0, kinds - 1) or 0
+            local head = part == 0 or part == 2
+            local roll = not head and clothes or face
+            local kind = (head or clothes and CLOTHES[part]) and roll(0, kinds - 1) or 0
             local colours = GetNumberOfPedTextureVariations(ped, part, kind)
             local colour = colours > 0 and roll(0, colours - 1) or 0
             if colours > 0 and IsPedComponentVariationValid(ped, part, kind, colour) then
@@ -105,6 +115,20 @@ local function joinWays(ways)
         ways.next[b][#ways.next[b] + 1] = { a, long }
     end
     ways.known = {}
+    -- which points can be reached from each other: a terrace of its own is another part
+    ways.part = {}
+    for i = 1, #ways.points do
+        local queue = not ways.part[i] and { i } or {}
+        if queue[1] then ways.part[i] = i end
+        while #queue > 0 do
+            for _, n in ipairs(ways.next[table.remove(queue)]) do
+                if not ways.part[n[1]] then
+                    ways.part[n[1]] = i
+                    queue[#queue + 1] = n[1]
+                end
+            end
+        end
+    end
 end
 
 local function wayBetween(ways, from, to)
@@ -157,9 +181,9 @@ local function planRound(street, w, round)
     local function walk(from, to)
         local points = {}
         if w.hub then
-            -- along the hub's row, and in or out of it at the hub
-            local hub = w.hub
-            if math.abs(from.at.y - hub.y) > 0.3 or math.abs(to.at.y - hub.y) > 0.3 then points[1] = hub end
+            -- along the hub's lane, and in or out of it at the hub
+            local hub, across = w.hub, w.lane == 'x' and 'x' or 'y'
+            if math.abs(from.at[across] - hub[across]) > 0.3 or math.abs(to.at[across] - hub[across]) > 0.3 then points[1] = hub end
         else
             for i, p in ipairs(wayBetween(street.ways, from.point, to.point)) do points[i] = p end
         end
@@ -178,7 +202,7 @@ local function planRound(street, w, round)
     end
     stay(roll(w.ms[1], w.ms[2]))
     local missed = 0
-    while missed < 4 do
+    while missed < 16 do
         local n = roll(#w.stops - 1)
         local to = w.stops[n]
         if to == at then to = w.stops[#w.stops] end
@@ -226,10 +250,12 @@ end
 -- ============================================
 local ROLES <const> = { 'waiting', 'waiting', 'commuter', 'coffee' }
 
-local function personOf(street, entry, seed)
+local function personOf(street, entry, seed, day)
     local data, hash = street.data, joaat(entry.m) & 0xFFFFFFFF
     local regular = entry.k == 'regular' or entry.k == 'round' or entry.k == 'toddler'
     local p = { kind = entry.k, model = entry.m, seed = (regular and hash or hash ~ seed) & 0x7FFFFFFF }
+    local kid = entry.k == 'toddler' or entry.r == 'boy'
+    if not kid then p.clothes = regular and (hash ~ (day or 0) * 7919) & 0x7FFFFFFF or p.seed end
     local function place(at, sits, talk, side)
         p.at, p.sits = at, sits
         if talk then p.role, p.talk, p.side = sits and 'diner' or 'talker', talk, side
@@ -238,7 +264,9 @@ local function personOf(street, entry, seed)
     end
     if entry.k == 'regular' then
         local r = data.regulars[entry.i]
-        place(r.seat or r.bench, true, r.talk, r.side)
+        p.role, p.inside = r.role, r.inside
+        if r.uniform then p.clothes = nil end
+        place(r.seat or r.bench or r.stand, not r.stand, r.talk, r.side)
     elseif entry.k == 'family' then
         local s = data.family.seats[entry.i]
         place(s.at, true, s.talk, s.side)
@@ -249,10 +277,19 @@ local function personOf(street, entry, seed)
         place(data.family.toddler.at)
     elseif entry.k == 'pair' then
         place(data.pairs[entry.i][entry.s], true, (seed + 101 * entry.i) & 0x7FFFFFFF, entry.s)
+    elseif entry.k == 'table' then
+        place(data.restaurant[entry.i][entry.s], true, not entry.a and (seed + 307 * entry.i) & 0x7FFFFFFF or nil, entry.s)
+    elseif entry.k == 'square' then
+        place(data.square[entry.i][entry.s], true, (seed + 503 * entry.i) & 0x7FFFFFFF, entry.s)
+    elseif entry.k == 'waiting' then
+        place(data.restaurant.waiting[entry.s], false, (seed + 401) & 0x7FFFFFFF, entry.s)
     elseif entry.k == 'bench' then
         place(data.benches[entry.i], true)
     elseif entry.k == 'group' then
         place(data.groups[entry.i][entry.s], false, (seed + 211 * entry.i) & 0x7FFFFFFF, entry.s)
+    elseif entry.k == 'curb' then
+        p.role = 'hustler'
+        place(data.curb.spots[entry.i])
     elseif entry.k == 'line' then
         place(data.line[entry.i])
     elseif entry.k == 'walker' then
@@ -261,7 +298,7 @@ local function personOf(street, entry, seed)
         p.role = entry.m:find('tourist') and 'tourist' or ROLES[Life.Dice(p.seed, 21)(#ROLES)]
     elseif entry.k == 'round' then
         local r = data.rounds[entry.r]
-        p.hub, p.ms, p.run, p.role, p.stops = r.hub, r.ms, r.run, r.role, r.places
+        p.hub, p.lane, p.ms, p.run, p.role, p.stops = r.hub, r.lane, r.ms, r.run, r.role, r.places
         if r.walk then
             p.stops = {}
             for _, name in ipairs(r.walk) do
@@ -270,7 +307,7 @@ local function personOf(street, entry, seed)
         end
     end
     p.offset = p.stops and Life.Dice(p.seed, 11)(0, ROUND - 1) or 0
-    p.key = ('%s %s %s %d'):format(p.kind, p.model, p.spot or '', p.seed)
+    p.key = ('%s %s %s %d %d'):format(p.kind, p.model, p.spot or '', p.seed, p.clothes or 0)
     return p
 end
 
@@ -294,7 +331,7 @@ local function make(street, p, clock)
     else
         x, y, known, heading = at.x, at.y, at.z, at.w
     end
-    local floor = floorAt(x, y, known)
+    local floor = p.inside and floorInside(x, y, known) or not p.inside and floorAt(x, y, known)
     if not floor then return end
     local z = floor + 1.0
     if p.sits then
@@ -312,7 +349,7 @@ local function make(street, p, clock)
     SetModelAsNoLongerNeeded(hash)
     if not DoesEntityExist(ped) then return end
     SetEntityVisible(ped, false, false)     -- until they sit or stand as they should
-    dress(ped, Life.Dice(p.seed, 7))
+    dress(ped, Life.Dice(p.seed, 7), p.clothes and Life.Dice(p.clothes, 8))
     RemoveAllPedWeapons(ped, true)
     SetPedRelationshipGroupHash(ped, IsPedMale(ped) and `CIVMALE` or `CIVFEMALE`)
     SetEntityInvincible(ped, true)
@@ -395,13 +432,14 @@ local function runFrom(street, p, alarm)
     end
     local from, near = 1, math.huge
     for i, q in ipairs(ways.points) do
-        local far = #(vec2(q[1], q[2]) - at.xy)
+        local far = #(vec3(q[1], q[2], q[3] + 1.0) - at)
         if far < near then from, near = i, far end
     end
     -- of a few places, the one that gets furthest from the gun; not the same one for everybody
-    local roll, to, best = Life.Dice(p.seed, 31), from, -1.0
+    local roll, to, best, same = Life.Dice(p.seed, 31), from, -1.0, {}
+    for i, part in ipairs(ways.part) do if part == ways.part[from] then same[#same + 1] = i end end
     for _ = 1, 6 do
-        local n = roll(#ways.points)
+        local n = same[roll(#same)]
         local far = #(vec2(ways.points[n][1], ways.points[n][2]) - alarm)
         if far > best then to, best = n, far end
     end
@@ -471,7 +509,7 @@ local function tend(street, p, me, clock, alarm, taken)
             p.shown = Life.IsLiving(ped)
         else
             local low = at.z - p.floor
-            if low > 0.85 and low < 1.12 and not IsEntityInAir(ped) then
+            if low > 0.85 and low < 1.2 and not IsEntityInAir(ped) then
                 if p.stops then walkOn(street, p, clock) end
                 p.shown = not p.there or Life.IsLiving(ped)
             end
@@ -519,11 +557,11 @@ end
 -- The street
 -- ============================================
 local function readList(street, state)
-    if street.state == state.seed .. state.time .. #state.people and street.count == json.encode(state.people) then return end
-    street.state, street.count = state.seed .. state.time .. #state.people, json.encode(state.people)
+    if street.state == state.seed .. state.time .. (state.day or 0) and street.count == json.encode(state.people) then return end
+    street.state, street.count = state.seed .. state.time .. (state.day or 0), json.encode(state.people)
     local new, keep = {}, {}
     for _, entry in ipairs(state.people) do
-        local p = personOf(street, entry, state.seed)
+        local p = personOf(street, entry, state.seed, state.day)
         new[p.key] = p
     end
     for _, p in ipairs(street.people) do

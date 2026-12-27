@@ -47,6 +47,16 @@ local function cast(data, time, hour)
             end
         end
     end
+    -- somebody for the restaurant: first the ones picked for it
+    local function guest(sex)
+        for _, model in ipairs(shuffled(data.guests[sex])) do
+            if not met[model] then
+                met[model] = true
+                return model
+            end
+        end
+        return somebody(sex)
+    end
     local function anybody() return somebody(math.random(100) <= 55 and 'men' or 'women') or somebody('women') or somebody('men') end
     local function add(entry) if entry.m then list[#list + 1] = entry end end
 
@@ -60,6 +70,7 @@ local function cast(data, time, hour)
         add({ k = 'round', m = data.family.boy.model, r = data.family.boy.round })
     end
 
+    local order
     -- never two tables at the same restaurant
     local tables = {}
     for i, pair in ipairs(data.pairs) do tables[i] = { i = i, at = pair.at } end
@@ -75,7 +86,30 @@ local function cast(data, time, hour)
         add({ k = 'pair', m = somebody(couple and 'women' or 'men'), i = t.i, s = 2 })
     end
 
-    local order = {}
+    -- the restaurant: couples, friends, and now and then somebody on their own
+    order = {}
+    for i = 1, #data.restaurant do order[i] = i end
+    order = shuffled(order)
+    for n = 1, math.min(time.restaurant or 0, #order) do
+        local alone = math.random(100) <= 20
+        local couple = math.random(100) <= 65
+        add({ k = 'table', m = guest(alone and math.random(2) == 1 and 'women' or 'men'), i = order[n], s = 1, a = alone or nil })
+        if not alone then add({ k = 'table', m = guest(couple and 'women' or 'men') or anybody(), i = order[n], s = 2 }) end
+    end
+    order = {}
+    for i = 1, #data.square do order[i] = i end
+    order = shuffled(order)
+    for n = 1, math.min(time.square or 0, #order) do
+        local couple = math.random(100) <= 65
+        add({ k = 'square', m = somebody('men'), i = order[n], s = 1 })
+        add({ k = 'square', m = somebody(couple and 'women' or 'men'), i = order[n], s = 2 })
+    end
+    if (time.restaurant or 0) >= 7 then
+        add({ k = 'waiting', m = somebody('men'), s = 1 })
+        add({ k = 'waiting', m = somebody('women'), s = 2 })
+    end
+
+    order = {}
     for i = 1, #data.benches do order[i] = i end
     order = shuffled(order)
     for n = 1, math.min(time.benches, #order) do add({ k = 'bench', m = anybody(), i = order[n] }) end
@@ -94,6 +128,11 @@ local function cast(data, time, hour)
             add({ k = 'group', m = side == 1 and somebody('men') or anybody(), i = groups[n], s = side })
         end
     end
+
+    local women, spots = shuffled(data.curb.women), {}
+    for i = 1, #data.curb.spots do spots[i] = i end
+    spots = shuffled(spots)
+    for n = 1, math.min(time.curb or 0, #women, #spots) do add({ k = 'curb', m = women[n], i = spots[n] }) end
 
     for i = 1, math.min(time.line, #data.line) do add({ k = 'line', m = i % 2 == 1 and somebody('women') or somebody('men'), i = i }) end
 
@@ -157,7 +196,9 @@ local function look(id, street)
         street.seed = math.random(1, 0x3FFFFFFF)
     end
     street.people = people
-    GlobalState['street:' .. id] = { seed = street.seed, time = time.name, people = people }
+    -- the regulars put on something else every day; the day turns at four in the morning
+    local day = (7 * 60 - 4 * 60 + GetGameTimer() // 2000) // 1440
+    GlobalState['street:' .. id] = { seed = street.seed, time = time.name, day = day, people = people }
     lib.print.info(('street %s: %s, %d people out'):format(id, time.name, #people))
 end
 
