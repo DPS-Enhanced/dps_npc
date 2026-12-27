@@ -213,17 +213,19 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 
 | Game time | Who is out |
 |---|---|
-| 2 AM to 7 AM | About 8, men mostly from the mob list |
+| 2 AM to 7 AM | About 10, men mostly from the mob list |
 | 7 AM to 11 AM | About 24 to 31 |
-| 11 AM to 8 PM | About 45, with a family at one long table, two kids, and the restaurant terrace busy |
-| 8 PM to 10 PM | About 36 to 44: the terrace at its fullest and the first people at the club door |
-| 10 PM to 2 AM | About 22, with a line at the club door |
+| 11 AM to 8 PM | About 55, with a family at one long table, two kids, and the restaurant terrace busy |
+| 8 PM to 10 PM | About 45 to 53: the terrace at its fullest and the first people at the club door |
+| 10 PM to 2 AM | About 25, with a line at the club door |
 
-- The restaurant terrace has ten tables. `restaurant` in each time of day says how many are taken;
+- The restaurant terrace has ten tables, one of them the boss's. `restaurant` in each time of day says how many are taken;
   a busboy and a waitress go round them.
-- Ten regulars come at their own hours, the same faces every day: four old men at cards, a
-  grandmother, a woman on a bench, a waiter, a busboy, a waitress and a street sweeper. Everybody else changes with the time
+- Seventeen regulars come at their own hours, the same faces every day: four old men at cards, a
+  grandmother, a woman on a bench, a waiter, a busboy, a waitress, a hostess, a bartender, two men at the way in, a street sweeper, and a boss at his own table with his lieutenant and a guard. Everybody else changes with the time
   of day, and every five minutes while nobody is within 230 m.
+- Clothes, faces and colours differ each time. A regular keeps the face and changes clothes every game day.
+- From 8 PM to 7 AM two or three women work the curb, never while the kids are out.
 - Nobody is out twice, and nobody looks like a member of the crew in `dps_gangwars`.
 - The server sends one list. Every game makes the people itself, within 62 m of the player, from
   the same seed and clock, so all players see the same person in the same place.
@@ -275,6 +277,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.4.2** The restaurant terrace has a boss at his own table, staff and guests of its own; clothes change. Not seen in game yet.
 - **0.4.1** Little Italy: the restaurant terrace has guests by day and in the early evening. People in high heels are no longer left out. Not seen in game yet.
 - **0.4.0** Streets: Little Italy has people. New roles `waiter`, `kid`, `mob` and `diner`. Not seen in game yet.
 - **0.3.0** `Act`: use a machine now. Roles for customer service, cleaning and coffee. `Rest` can leave

@@ -12,11 +12,11 @@ return {
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
     -- who look the part.
     times = {
-        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true },
+        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true, curb = 2 },
         { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2 },
         { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7 },
-        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8 },
-        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true },
+        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8, curb = 2 },
+        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3 },
     },
 
     -- The same people every day.
@@ -34,6 +34,14 @@ return {
         -- the restaurant's own
         { model = 's_m_y_busboy_01',   from = 8,  till = 22, round = 'busboy' },
         { model = 's_f_y_clubbar_02',  from = 11, till = 22, round = 'waitress' },
+        { model = 'mp_f_boatstaff_01', from = 11, till = 22, stand = vec4(680.40, -758.90, 24.05, 229.0), role = 'waiter' },   -- hostess
+        { model = 's_m_m_bouncer_02',  from = 11, till = 22, stand = vec4(682.40, -761.60, 24.05, 90.0), role = 'guard' },     -- at the way in
+        { model = 's_m_m_ccrew_03',    from = 11, till = 22, stand = vec4(679.90, -761.80, 24.05, 270.0), role = 'guard' },
+        { model = 's_f_y_bartender_01', from = 11, till = 22, stand = vec4(682.40, -746.20, 24.05, 90.0), role = 'waiter' },   -- at the drinks
+        -- the boss's table there, and the man who watches over it
+        { model = 'g_m_m_korboss_01',  from = 11, till = 22, seat = vec4(678.53, -739.35, 24.05, 200.0), talk = 6, side = 1 },
+        { model = 'g_m_m_armlieut_01', from = 11, till = 22, seat = vec4(678.53, -741.34, 24.05, 350.0), talk = 6, side = 2 },
+        { model = 'g_m_m_armgoon_01',  from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
     },
 
     -- Sunday dinner every day: the rest of the family at the same tables, and the children beside them.
@@ -87,7 +95,7 @@ return {
         { at = 'pizza', vec4(737.86, -697.94, 27.82, 22.0),  vec4(736.22, -697.94, 27.81, 347.0) },
         { at = 'cafe',  vec4(756.84, -796.42, 25.54, 101.0), vec4(755.18, -796.42, 25.53, 252.0) },
     },
-    -- The restaurant terrace: ten tables of its own, `restaurant` in the times says how many are taken.
+    -- The restaurant terrace: nine tables for guests; the tenth is the boss's, see regulars.  `restaurant` in the times says how many are taken.
     restaurant = {
         { vec4(678.51, -748.98, 24.05, 190.0), vec4(678.51, -750.97, 24.05, 0.0) },
         { vec4(678.51, -751.78, 24.05, 185.0), vec4(678.51, -753.77, 24.05, 0.0) },
@@ -96,7 +104,6 @@ return {
         { vec4(681.26, -749.59, 24.05, 160.0), vec4(681.26, -751.58, 24.05, 0.0) },
         { vec4(681.28, -752.62, 24.05, 165.0), vec4(681.28, -754.61, 24.05, 5.0) },
         { vec4(678.53, -744.43, 24.05, 185.0), vec4(678.53, -746.42, 24.05, 350.0) },
-        { vec4(678.53, -739.35, 24.05, 200.0), vec4(678.53, -741.34, 24.05, 350.0) },
         { vec4(682.25, -737.78, 24.05, 165.0), vec4(682.25, -739.77, 24.05, 20.0) },
         { vec4(680.67, -737.78, 24.05, 180.0), vec4(680.67, -739.77, 24.05, 0.0) },
         waiting = { vec4(681.20, -759.60, 24.05, 223.0), vec4(681.95, -760.40, 24.05, 43.0) },    -- for a table
@@ -121,6 +128,12 @@ return {
     line = {
         vec4(713.60, -692.90, 27.45, 90.0), vec4(714.50, -692.90, 27.48, 85.0), vec4(715.40, -692.90, 27.51, 95.0),
         vec4(716.35, -692.90, 27.53, 80.0), vec4(717.25, -692.90, 27.57, 100.0),
+    },
+
+    -- Women who work the curb, `curb` in the times says how many. Only once the family has gone home.
+    curb = {
+        women = { 's_f_y_hooker_01', 's_f_y_hooker_02', 's_f_y_hooker_03' },
+        spots = { vec4(697.12, -737.88, 26.81, 270.0), vec4(762.88, -727.12, 26.90, 270.0), vec4(762.88, -776.12, 25.50, 270.0) },
     },
 
     -- Where walkers stop: `point` is the nearest one in the ways file. name: used by a round above.
@@ -161,13 +174,19 @@ return {
         { name = 'pizza',  point = 6,   at = vec4(740.20, -698.40, 27.80, 160.0) },
     },
 
+    -- Damon's picks for the terrace: they get a table there first.
+    guests = {
+        men = { 'csb_hugh', 'a_m_y_clubcust_02', 'mp_m_execpa_01', 'csb_billionaire', 'ig_dix', 'ig_milton', 'csb_tonyprince', 'cs_taostranslator2' },
+        women = { 'a_f_m_eastsa_01', 'u_f_y_poppymich', 'u_f_o_moviestar' },
+    },
+
     -- Picked from their photos: whole, dressed, no two alike. Left out: everybody in dps_gangwars.
-    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'g_m_m_armgoon_01', 'u_m_m_aldinapoli',
+    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'g_m_m_casrn_01', 'u_m_m_aldinapoli',
         's_m_y_doorman_01', 's_m_m_highsec_01', 'u_m_y_proldriver_01', 'ig_thornton', 'ig_tomcasino', 's_m_m_highsec_02' },
     men = {
-        mob = { 'g_m_m_casrn_01', 'u_m_m_jewelsec_01', 's_m_m_highsec_04', 'csb_avon', 'ig_milton', 'ig_ary', 'u_m_m_promourn_01',
+        mob = { 'u_m_m_jewelsec_01', 's_m_m_highsec_04', 'csb_avon', 'ig_ary', 'u_m_m_promourn_01',
             'a_m_y_smartcaspat_01', 'ig_bankman', 'a_m_y_business_02', 'a_m_y_business_03', 'ig_lazlow_2', 'a_m_y_bevhills_01',
-            'a_m_m_bevhills_01', 'a_m_m_bevhills_02', 'u_m_m_jewelthief', 'g_m_m_armlieut_01' },
+            'a_m_m_bevhills_01', 'a_m_m_bevhills_02', 'u_m_m_jewelthief' },
         mix = { 'a_m_y_vinewood_01', 'a_m_y_vinewood_02', 'a_m_y_bevhills_02', 'a_m_y_business_01', 'a_m_m_prolhost_01', 'u_m_m_bankman',
             'a_m_m_tourist_01', 'a_m_y_hipster_01', 'a_m_y_gencaspat_01', 'a_m_m_indian_01', 'a_m_y_stbla_02', 'a_m_y_ktown_01',
             'a_m_y_latino_01', 's_m_m_postal_01', 'a_m_m_malibu_01' },
@@ -175,7 +194,7 @@ return {
     women = {
         mob = { 'a_f_m_bevhills_01', 'a_f_m_bevhills_02', 'a_f_m_business_02', 'a_f_y_bevhills_01', 'a_f_y_bevhills_02', 'a_f_y_bevhills_03',
             'a_f_y_bevhills_04', 'a_f_y_business_01', 'a_f_y_smartcaspat_01', 'a_f_y_vinewood_04', 'ig_agatha', 'csb_denise_friend',
-            'u_f_y_hotposh_01', 'u_f_y_jewelass_01', 'u_f_y_poppymich' },
+            'u_f_y_hotposh_01', 'u_f_y_jewelass_01' },
         mix = { 'a_f_y_clubcust_01', 'a_f_o_ktown_01', 'a_f_m_downtown_01', 'a_f_y_indian_01', 'a_f_m_ktown_02', 'a_f_y_hipster_01',
             'a_f_y_business_02', 'a_f_m_tourist_01', 'a_f_y_gencaspat_01', 'a_f_y_soucent_01', 's_f_y_scrubs_01' },
     },

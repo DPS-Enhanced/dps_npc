@@ -33,12 +33,16 @@ local function floorAt(x, y, known)
     return hit and math.abs(at.z - known) < 0.3 and at.z or nil
 end
 
--- Face, hair and colours differ; the cut of the clothes stays the one in the photo, fully dressed.
-local function dress(ped, roll)
+-- Face, hair, clothes and colours differ. `face` and `clothes` are dice of their own, so a regular keeps
+-- the face in other clothes. Without `clothes` the cut stays the one in the photo: the kids.
+local CLOTHES <const> = { [3] = true, [4] = true, [6] = true, [11] = true }
+local function dress(ped, face, clothes)
     for part = 0, 11 do
         local kinds = GetNumberOfPedDrawableVariations(ped, part)
         if kinds > 0 then
-            local kind = (part == 0 or part == 2) and roll(0, kinds - 1) or 0
+            local head = part == 0 or part == 2
+            local roll = not head and clothes or face
+            local kind = (head or clothes and CLOTHES[part]) and roll(0, kinds - 1) or 0
             local colours = GetNumberOfPedTextureVariations(ped, part, kind)
             local colour = colours > 0 and roll(0, colours - 1) or 0
             if colours > 0 and IsPedComponentVariationValid(ped, part, kind, colour) then
@@ -192,7 +196,7 @@ local function planRound(street, w, round)
     end
     stay(roll(w.ms[1], w.ms[2]))
     local missed = 0
-    while missed < 4 do
+    while missed < 16 do
         local n = roll(#w.stops - 1)
         local to = w.stops[n]
         if to == at then to = w.stops[#w.stops] end
@@ -240,10 +244,12 @@ end
 -- ============================================
 local ROLES <const> = { 'waiting', 'waiting', 'commuter', 'coffee' }
 
-local function personOf(street, entry, seed)
+local function personOf(street, entry, seed, day)
     local data, hash = street.data, joaat(entry.m) & 0xFFFFFFFF
     local regular = entry.k == 'regular' or entry.k == 'round' or entry.k == 'toddler'
     local p = { kind = entry.k, model = entry.m, seed = (regular and hash or hash ~ seed) & 0x7FFFFFFF }
+    local kid = entry.k == 'toddler' or entry.r == 'boy'
+    if not kid then p.clothes = regular and (hash ~ (day or 0) * 7919) & 0x7FFFFFFF or p.seed end
     local function place(at, sits, talk, side)
         p.at, p.sits = at, sits
         if talk then p.role, p.talk, p.side = sits and 'diner' or 'talker', talk, side
@@ -252,7 +258,8 @@ local function personOf(street, entry, seed)
     end
     if entry.k == 'regular' then
         local r = data.regulars[entry.i]
-        place(r.seat or r.bench, true, r.talk, r.side)
+        p.role = r.role
+        place(r.seat or r.bench or r.stand, not r.stand, r.talk, r.side)
     elseif entry.k == 'family' then
         local s = data.family.seats[entry.i]
         place(s.at, true, s.talk, s.side)
@@ -271,6 +278,9 @@ local function personOf(street, entry, seed)
         place(data.benches[entry.i], true)
     elseif entry.k == 'group' then
         place(data.groups[entry.i][entry.s], false, (seed + 211 * entry.i) & 0x7FFFFFFF, entry.s)
+    elseif entry.k == 'curb' then
+        p.role = 'hustler'
+        place(data.curb.spots[entry.i])
     elseif entry.k == 'line' then
         place(data.line[entry.i])
     elseif entry.k == 'walker' then
@@ -288,7 +298,7 @@ local function personOf(street, entry, seed)
         end
     end
     p.offset = p.stops and Life.Dice(p.seed, 11)(0, ROUND - 1) or 0
-    p.key = ('%s %s %s %d'):format(p.kind, p.model, p.spot or '', p.seed)
+    p.key = ('%s %s %s %d %d'):format(p.kind, p.model, p.spot or '', p.seed, p.clothes or 0)
     return p
 end
 
@@ -330,7 +340,7 @@ local function make(street, p, clock)
     SetModelAsNoLongerNeeded(hash)
     if not DoesEntityExist(ped) then return end
     SetEntityVisible(ped, false, false)     -- until they sit or stand as they should
-    dress(ped, Life.Dice(p.seed, 7))
+    dress(ped, Life.Dice(p.seed, 7), p.clothes and Life.Dice(p.clothes, 8))
     RemoveAllPedWeapons(ped, true)
     SetPedRelationshipGroupHash(ped, IsPedMale(ped) and `CIVMALE` or `CIVFEMALE`)
     SetEntityInvincible(ped, true)
@@ -538,11 +548,11 @@ end
 -- The street
 -- ============================================
 local function readList(street, state)
-    if street.state == state.seed .. state.time .. #state.people and street.count == json.encode(state.people) then return end
-    street.state, street.count = state.seed .. state.time .. #state.people, json.encode(state.people)
+    if street.state == state.seed .. state.time .. (state.day or 0) and street.count == json.encode(state.people) then return end
+    street.state, street.count = state.seed .. state.time .. (state.day or 0), json.encode(state.people)
     local new, keep = {}, {}
     for _, entry in ipairs(state.people) do
-        local p = personOf(street, entry, state.seed)
+        local p = personOf(street, entry, state.seed, state.day)
         new[p.key] = p
     end
     for _, p in ipairs(street.people) do
