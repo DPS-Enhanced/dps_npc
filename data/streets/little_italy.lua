@@ -13,9 +13,10 @@ return {
     -- who look the part.
     times = {
         { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true },
-        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8 },
-        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true },
-        { name = 'night',   from = 20, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true },
+        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2 },
+        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7 },
+        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8 },
+        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true },
     },
 
     -- The same people every day.
@@ -30,6 +31,9 @@ return {
         { model = 'a_f_o_genstreet_01', from = 7, till = 19, bench = vec4(720.20, -748.07, 26.78, 270.0) },
         { model = 's_m_y_waiter_01',   from = 9,  till = 2,  round = 'waiter' },
         { model = 's_m_m_janitor',     from = 6,  till = 14, round = 'sweeper' },
+        -- the restaurant's own
+        { model = 's_m_y_busboy_01',   from = 8,  till = 22, round = 'busboy' },
+        { model = 's_f_y_clubbar_02',  from = 11, till = 22, round = 'waitress' },
     },
 
     -- Sunday dinner every day: the rest of the family at the same tables, and the children beside them.
@@ -45,7 +49,8 @@ return {
         boy = { model = 'ig_djblamryans', round = 'boy' },
     },
 
-    -- Rounds over a few places in a straight clear line from `hub`. ms: how long at each.
+    -- Rounds over a few places in a straight clear line through `hub`: east and west, or north and south
+    -- with lane = 'x'. ms: how long at each.
     rounds = {
         waiter = { hub = vec3(743.60, -795.10, 25.47), ms = { 7000, 16000 }, places = {
             { at = vec4(743.60, -796.60, 25.50, 0.0),   role = 'waiting' },
@@ -59,6 +64,20 @@ return {
             { at = vec4(755.00, -794.40, 25.49, 180.0), role = 'kid' },
             { at = vec4(758.50, -794.40, 25.42, 270.0), role = 'kid' },
         } },
+        busboy = { lane = 'x', hub = vec3(679.60, -744.50, 24.05), ms = { 6000, 15000 }, places = {
+            { at = vec4(682.30, -744.50, 24.05, 90.0), role = 'waiting' },
+            { at = vec4(679.60, -742.20, 24.05, 45.0), role = 'waiter' },
+            { at = vec4(679.60, -747.60, 24.05, 90.0), role = 'waiter' },
+            { at = vec4(679.60, -752.70, 24.05, 90.0), role = 'waiter' },
+            { at = vec4(679.60, -755.60, 24.05, 90.0), role = 'waiter' },
+        } },
+        waitress = { lane = 'x', hub = vec3(680.30, -743.40, 24.05), ms = { 6000, 15000 }, places = {
+            { at = vec4(682.30, -743.40, 24.05, 90.0), role = 'waiting' },
+            { at = vec4(680.30, -741.00, 24.05, 0.0), role = 'waiter' },
+            { at = vec4(680.30, -750.60, 24.05, 270.0), role = 'waiter' },
+            { at = vec4(680.30, -753.60, 24.05, 270.0), role = 'waiter' },
+            { at = vec4(680.30, -756.60, 24.05, 270.0), role = 'waiter' },
+        } },
         sweeper = { ms = { 25000, 50000 }, role = 'sweeper', walk = { 'plaza', 'corner', 'pizza' } },
     },
 
@@ -67,9 +86,20 @@ return {
         { at = 'pizza', vec4(735.59, -695.32, 27.80, 244.0), vec4(737.24, -695.32, 27.82, 111.0) },
         { at = 'pizza', vec4(737.86, -697.94, 27.82, 22.0),  vec4(736.22, -697.94, 27.81, 347.0) },
         { at = 'cafe',  vec4(756.84, -796.42, 25.54, 101.0), vec4(755.18, -796.42, 25.53, 252.0) },
-        { at = 'west',  vec4(681.26, -751.58, 24.05, 0.0),   vec4(681.26, -749.59, 24.05, 160.0) },
-        { at = 'west',  vec4(678.51, -756.60, 24.05, 345.0), vec4(678.51, -754.61, 24.05, 180.0) },
-        { at = 'west',  vec4(680.67, -739.77, 24.05, 0.0),   vec4(680.67, -737.78, 24.05, 180.0) },
+    },
+    -- The restaurant terrace: ten tables of its own, `restaurant` in the times says how many are taken.
+    restaurant = {
+        { vec4(678.51, -748.98, 24.05, 190.0), vec4(678.51, -750.97, 24.05, 0.0) },
+        { vec4(678.51, -751.78, 24.05, 185.0), vec4(678.51, -753.77, 24.05, 0.0) },
+        { vec4(678.51, -754.61, 24.05, 180.0), vec4(678.51, -756.60, 24.05, 345.0) },
+        { vec4(681.26, -755.64, 24.05, 180.0), vec4(681.26, -757.63, 24.05, 10.0) },
+        { vec4(681.26, -749.59, 24.05, 160.0), vec4(681.26, -751.58, 24.05, 0.0) },
+        { vec4(681.28, -752.62, 24.05, 165.0), vec4(681.28, -754.61, 24.05, 5.0) },
+        { vec4(678.53, -744.43, 24.05, 185.0), vec4(678.53, -746.42, 24.05, 350.0) },
+        { vec4(678.53, -739.35, 24.05, 200.0), vec4(678.53, -741.34, 24.05, 350.0) },
+        { vec4(682.25, -737.78, 24.05, 165.0), vec4(682.25, -739.77, 24.05, 20.0) },
+        { vec4(680.67, -737.78, 24.05, 180.0), vec4(680.67, -739.77, 24.05, 0.0) },
+        waiting = { vec4(681.20, -759.60, 24.05, 223.0), vec4(681.95, -760.40, 24.05, 43.0) },    -- for a table
     },
     benches = {
         vec4(740.43, -779.93, 25.48, 182.0), vec4(697.84, -722.25, 26.88, 90.0), vec4(697.86, -698.44, 26.94, 90.0),

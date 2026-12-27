@@ -105,6 +105,20 @@ local function joinWays(ways)
         ways.next[b][#ways.next[b] + 1] = { a, long }
     end
     ways.known = {}
+    -- which points can be reached from each other: a terrace of its own is another part
+    ways.part = {}
+    for i = 1, #ways.points do
+        local queue = not ways.part[i] and { i } or {}
+        if queue[1] then ways.part[i] = i end
+        while #queue > 0 do
+            for _, n in ipairs(ways.next[table.remove(queue)]) do
+                if not ways.part[n[1]] then
+                    ways.part[n[1]] = i
+                    queue[#queue + 1] = n[1]
+                end
+            end
+        end
+    end
 end
 
 local function wayBetween(ways, from, to)
@@ -157,9 +171,9 @@ local function planRound(street, w, round)
     local function walk(from, to)
         local points = {}
         if w.hub then
-            -- along the hub's row, and in or out of it at the hub
-            local hub = w.hub
-            if math.abs(from.at.y - hub.y) > 0.3 or math.abs(to.at.y - hub.y) > 0.3 then points[1] = hub end
+            -- along the hub's lane, and in or out of it at the hub
+            local hub, across = w.hub, w.lane == 'x' and 'x' or 'y'
+            if math.abs(from.at[across] - hub[across]) > 0.3 or math.abs(to.at[across] - hub[across]) > 0.3 then points[1] = hub end
         else
             for i, p in ipairs(wayBetween(street.ways, from.point, to.point)) do points[i] = p end
         end
@@ -249,6 +263,10 @@ local function personOf(street, entry, seed)
         place(data.family.toddler.at)
     elseif entry.k == 'pair' then
         place(data.pairs[entry.i][entry.s], true, (seed + 101 * entry.i) & 0x7FFFFFFF, entry.s)
+    elseif entry.k == 'table' then
+        place(data.restaurant[entry.i][entry.s], true, not entry.a and (seed + 307 * entry.i) & 0x7FFFFFFF or nil, entry.s)
+    elseif entry.k == 'waiting' then
+        place(data.restaurant.waiting[entry.s], false, (seed + 401) & 0x7FFFFFFF, entry.s)
     elseif entry.k == 'bench' then
         place(data.benches[entry.i], true)
     elseif entry.k == 'group' then
@@ -261,7 +279,7 @@ local function personOf(street, entry, seed)
         p.role = entry.m:find('tourist') and 'tourist' or ROLES[Life.Dice(p.seed, 21)(#ROLES)]
     elseif entry.k == 'round' then
         local r = data.rounds[entry.r]
-        p.hub, p.ms, p.run, p.role, p.stops = r.hub, r.ms, r.run, r.role, r.places
+        p.hub, p.lane, p.ms, p.run, p.role, p.stops = r.hub, r.lane, r.ms, r.run, r.role, r.places
         if r.walk then
             p.stops = {}
             for _, name in ipairs(r.walk) do
@@ -395,13 +413,14 @@ local function runFrom(street, p, alarm)
     end
     local from, near = 1, math.huge
     for i, q in ipairs(ways.points) do
-        local far = #(vec2(q[1], q[2]) - at.xy)
+        local far = #(vec3(q[1], q[2], q[3] + 1.0) - at)
         if far < near then from, near = i, far end
     end
     -- of a few places, the one that gets furthest from the gun; not the same one for everybody
-    local roll, to, best = Life.Dice(p.seed, 31), from, -1.0
+    local roll, to, best, same = Life.Dice(p.seed, 31), from, -1.0, {}
+    for i, part in ipairs(ways.part) do if part == ways.part[from] then same[#same + 1] = i end end
     for _ = 1, 6 do
-        local n = roll(#ways.points)
+        local n = same[roll(#same)]
         local far = #(vec2(ways.points[n][1], ways.points[n][2]) - alarm)
         if far > best then to, best = n, far end
     end
@@ -471,7 +490,7 @@ local function tend(street, p, me, clock, alarm, taken)
             p.shown = Life.IsLiving(ped)
         else
             local low = at.z - p.floor
-            if low > 0.85 and low < 1.12 and not IsEntityInAir(ped) then
+            if low > 0.85 and low < 1.2 and not IsEntityInAir(ped) then
                 if p.stops then walkOn(street, p, clock) end
                 p.shown = not p.there or Life.IsLiving(ped)
             end

@@ -60,6 +60,7 @@ local function cast(data, time, hour)
         add({ k = 'round', m = data.family.boy.model, r = data.family.boy.round })
     end
 
+    local order
     -- never two tables at the same restaurant
     local tables = {}
     for i, pair in ipairs(data.pairs) do tables[i] = { i = i, at = pair.at } end
@@ -75,7 +76,22 @@ local function cast(data, time, hour)
         add({ k = 'pair', m = somebody(couple and 'women' or 'men'), i = t.i, s = 2 })
     end
 
-    local order = {}
+    -- the restaurant: couples, friends, and now and then somebody on their own
+    order = {}
+    for i = 1, #data.restaurant do order[i] = i end
+    order = shuffled(order)
+    for n = 1, math.min(time.restaurant or 0, #order) do
+        local alone = math.random(100) <= 20
+        local couple = math.random(100) <= 65
+        add({ k = 'table', m = alone and anybody() or somebody('men'), i = order[n], s = 1, a = alone or nil })
+        if not alone then add({ k = 'table', m = somebody(couple and 'women' or 'men') or anybody(), i = order[n], s = 2 }) end
+    end
+    if (time.restaurant or 0) >= 7 then
+        add({ k = 'waiting', m = somebody('men'), s = 1 })
+        add({ k = 'waiting', m = somebody('women'), s = 2 })
+    end
+
+    order = {}
     for i = 1, #data.benches do order[i] = i end
     order = shuffled(order)
     for n = 1, math.min(time.benches, #order) do add({ k = 'bench', m = anybody(), i = order[n] }) end
