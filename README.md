@@ -221,8 +221,8 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 
 - The restaurant terrace has ten tables, one of them the boss's. `restaurant` in each time of day says how many are taken;
   a busboy and a waitress go round them.
-- Seventeen regulars come at their own hours, the same faces every day: four old men at cards, a
-  grandmother, a woman on a bench, a waiter, a busboy, a waitress, a hostess, a bartender, two men at the way in, a street sweeper, and a boss at his own table with his lieutenant and a guard. Everybody else changes with the time
+- Eighteen regulars come at their own hours, the same faces every day: four old men at cards, a
+  grandmother, a woman on a bench, a food truck vendor, a waiter, a busboy, a waitress, a hostess, a bartender, two men at the way in, a street sweeper, and a boss at his own table with his lieutenant and a guard. Everybody else changes with the time
   of day, and every five minutes while nobody is within 230 m.
 - Clothes, faces and colours differ each time. A regular keeps the face and changes clothes every game day.
 - From 8 PM to 7 AM two or three women work the curb, never while the kids are out.
@@ -277,6 +277,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.4.3** A vendor in the food truck. New role `vendor`. Not seen in game yet.
 - **0.4.2** The restaurant terrace has a boss at his own table, staff and guests of its own; clothes change. Not seen in game yet.
 - **0.4.1** Little Italy: the restaurant terrace has guests by day and in the early evening. People in high heels are no longer left out. Not seen in game yet.
 - **0.4.0** Streets: Little Italy has people. New roles `waiter`, `kid`, `mob` and `diner`. Not seen in game yet.

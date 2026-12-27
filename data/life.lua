@@ -150,6 +150,9 @@ local roles = {
     diner = { talk = true, m = { 'm_seat' }, f = { 'f_seat' } },
     waiter = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 800, 2500 }, does = {
         { 'write', 5 }, { 'idle', 2 }, { { 'left', 'right' }, 2 }, { 'down', 1 } } },
+    -- behind the counter of a food truck
+    vendor = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 1200, 4500 }, does = {
+        { 'down', 4 }, { { 'down', 'write' }, 3 }, { 'idle', 3 }, { { 'left', 'right' }, 3 }, { 'hands', 2 }, { 'forehead', 1 }, { 'nose', 1 } } },
     kid = { m = { 'm_loose', 'm_shift' }, f = { 'f_side' }, rest = { 800, 3000 }, does = {
         { 'idle', 5 }, { 'left', 3 }, { 'right', 3 }, { 'down', 2 }, { 'around', 1 } } },
 }

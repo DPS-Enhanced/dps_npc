@@ -33,6 +33,12 @@ local function floorAt(x, y, known)
     return hit and math.abs(at.z - known) < 0.3 and at.z or nil
 end
 
+-- The floor of a truck or a stand. nil until it has loaded.
+local function floorInside(x, y, known)
+    local hit, at = probe(x, y, known + 0.5, x, y, known - 0.5, WORLD + THINGS)
+    return hit and math.abs(at.z - known) < 0.12 and at.z or nil
+end
+
 -- Face, hair, clothes and colours differ. `face` and `clothes` are dice of their own, so a regular keeps
 -- the face in other clothes. Without `clothes` the cut stays the one in the photo: the kids.
 local CLOTHES <const> = { [3] = true, [4] = true, [6] = true, [11] = true }
@@ -258,7 +264,8 @@ local function personOf(street, entry, seed, day)
     end
     if entry.k == 'regular' then
         local r = data.regulars[entry.i]
-        p.role = r.role
+        p.role, p.inside = r.role, r.inside
+        if r.uniform then p.clothes = nil end
         place(r.seat or r.bench or r.stand, not r.stand, r.talk, r.side)
     elseif entry.k == 'family' then
         local s = data.family.seats[entry.i]
@@ -322,7 +329,7 @@ local function make(street, p, clock)
     else
         x, y, known, heading = at.x, at.y, at.z, at.w
     end
-    local floor = floorAt(x, y, known)
+    local floor = p.inside and floorInside(x, y, known) or not p.inside and floorAt(x, y, known)
     if not floor then return end
     local z = floor + 1.0
     if p.sits then

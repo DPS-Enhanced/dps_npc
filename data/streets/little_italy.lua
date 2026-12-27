@@ -31,6 +31,8 @@ return {
         { model = 'a_f_o_genstreet_01', from = 7, till = 19, bench = vec4(720.20, -748.07, 26.78, 270.0) },
         { model = 's_m_y_waiter_01',   from = 9,  till = 2,  round = 'waiter' },
         { model = 's_m_m_janitor',     from = 6,  till = 14, round = 'sweeper' },
+        -- in the food truck; inside: he stands on its floor, not on the street below
+        { model = 's_m_m_strvend_01',  from = 10, till = 2,  stand = vec4(698.76, -738.83, 26.87, 103.43), role = 'vendor', inside = true, uniform = true },
         -- the restaurant's own
         { model = 's_m_y_busboy_01',   from = 8,  till = 22, round = 'busboy' },
         { model = 's_f_y_clubbar_02',  from = 11, till = 22, round = 'waitress' },
@@ -133,7 +135,7 @@ return {
     -- Women who work the curb, `curb` in the times says how many. Only once the family has gone home.
     curb = {
         women = { 's_f_y_hooker_01', 's_f_y_hooker_02', 's_f_y_hooker_03' },
-        spots = { vec4(697.12, -737.88, 26.81, 270.0), vec4(762.88, -727.12, 26.90, 270.0), vec4(762.88, -776.12, 25.50, 270.0) },
+        spots = { vec4(762.88, -700.12, 27.67, 270.0), vec4(762.88, -727.12, 26.90, 270.0), vec4(762.88, -776.12, 25.50, 270.0) },
     },
 
     -- Where walkers stop: `point` is the nearest one in the ways file. name: used by a round above.
