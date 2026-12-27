@@ -288,7 +288,7 @@ local function finish(p, ped)
     p.step = nil
     dropProps(p.inHand)
     p.inHand = nil
-    if step.full then rest(p, ped) end
+    if step.full and not (p.queue and p.queue[1]) then rest(p, ped) end
 end
 
 local function begin(p, ped, step, now)
@@ -333,21 +333,37 @@ local function carryOn(p, ped, now)
     if into >= step.ms - (step.full and 350 or 0) then finish(p, ped) end
 end
 
-local function forget(ped)
+local function forget(ped, keep)
     local p = lives[ped]
     if not p then return end
     lives[ped] = nil
     dropProps(p.inHand)
-    dropProps(p.carried)
+    if not keep then dropProps(p.carried) end
     letGo(p.dicts)
 end
 
+-- The steps of an act, one after the other. Nothing else is done until it is over.
+local function doQueue(p, ped, now)
+    if p.step then return carryOn(p, ped, now) end
+    local step = p.queue[1]
+    if not step then
+        p.queue = nil
+    elseif begin(p, ped, step, now) then
+        table.remove(p.queue, 1)
+        p.asked = now
+    elseif now - p.asked > 3000 then
+        p.queue = nil       -- it does not load: leave it out
+    end
+end
+
 local function live(p, ped, clock, now)
+    if p.paused then return end
     if IsPedRagdoll(ped) or IsPedFleeing(ped) or IsPedInCombat(ped, 0) then
         dropProps(p.inHand)
-        p.step, p.inHand = nil, nil
+        p.step, p.inHand, p.queue = nil, nil, nil
         return
     end
+    if p.queue and p.ready then return doQueue(p, ped, now) end
     local t = clock + p.offset
     local block, into = t // BLOCK, t % BLOCK
     if not p.plan or p.plan.block ~= block then
@@ -421,25 +437,56 @@ exports('Live', function(ped, who)
     if who.role == 'talker' and who.side ~= 1 and who.side ~= 2 then return false, 'a talker needs side 1 or 2' end
     local before = lives[ped]
     if before and before.owner ~= owner then return false, ('that ped belongs to %s'):format(before.owner) end
-    forget(ped)
+    if before and before.role == who.role and before.seed == who.seed and before.side == who.side then
+        before.paused, before.ready = false, false     -- as before the walk
+        before.looked = 0
+        return true
+    end
+    forget(ped, true)
     lives[ped] = { owner = owner, role = who.role, seed = who.seed, side = who.side, sex = IsPedMale(ped) and 'm' or 'f',
-        offset = who.role == 'talker' and 0 or dice(who.seed, 3)(0, BLOCK - 1), dicts = {}, looked = 0 }
+        offset = who.role == 'talker' and 0 or dice(who.seed, 3)(0, BLOCK - 1), dicts = {}, looked = 0,
+        carried = before and before.carried, carrying = before and before.carrying }
     run()
     return true
 end)
 
 ---Stops it, and takes away what is in their hands. The stance stays until the ped is given something else.
 ---@param ped integer
+---@param keep boolean? true: what they always carry stays in the hand, for a walk; `Live` picks it up again
 ---@return boolean stopped
-exports('Rest', function(ped)
+exports('Rest', function(ped, keep)
     local p = lives[ped]
     if not p or p.owner ~= GetInvokingResource() then return false end
     if DoesEntityExist(ped) then
         ClearPedSecondaryTask(ped)
         TaskClearLookAt(ped)
     end
-    forget(ped)
+    if keep and DoesEntityExist(ped) then
+        dropProps(p.inHand)
+        p.step, p.inHand, p.queue, p.paused, p.ready = nil, nil, nil, true, false
+    else
+        forget(ped)
+    end
     return true
+end)
+
+---Does something now, once, and goes back to living. The ped must live already.
+---@param ped integer
+---@param name string an act from data/life.lua: machine or buttons
+---@return integer|false ms how long it takes
+exports('Act', function(ped, name)
+    local p, act = lives[ped], LIFE.acts[name]
+    if not p or p.owner ~= GetInvokingResource() or not act or p.queue then return false end
+    local queue, ms = {}, 0
+    for n, s in ipairs(act[p.sex]) do
+        need(p, s[1])
+        if s[4] then for _, part in ipairs(LIFE.props[s[4]]) do RequestModel(joaat(part[1])) end end
+        queue[n] = { name = name, full = true, dict = s[1], clip = s[2], ms = s[3], prop = s[4] }
+        ms = ms + s[3]
+    end
+    if p.step then finish(p, ped) end
+    p.queue, p.asked = queue, GetGameTimer()
+    return ms
 end)
 
 ---True once the ped is in their stance: the moment to show somebody made out of sight.

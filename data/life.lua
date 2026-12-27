@@ -54,6 +54,10 @@ local stances = {
         idles = { idle_a = 20900, idle_b = 4100, idle_c = 10100 } },
     guard_belt = { dict = 'amb@world_human_cop_idles@male@base', clip = 'base', set = 'amb@world_human_cop_idles@male@idle_b',
         idles = { idle_d = 10700, idle_e = 13800 } },
+    broom     = { dict = 'amb@world_human_janitor@male@base', clip = 'base', set = 'amb@world_human_janitor@male@idle_a',
+        idles = { idle_c = 17300 }, carry = 'broom' },
+    sweep     = { dict = 'anim@amb@drug_field_workers@rake@male_b@base', clip = 'base', set = 'anim@amb@drug_field_workers@rake@male_b@idles',
+        idles = { idle_a = 8200, idle_b = 6800, idle_c = 5800, idle_d = 7900 }, carry = 'broom' },
     -- on a seat; both have the hips in the same place on it
     m_seat    = { dict = 'amb@prop_human_seat_chair@male@generic@base', clip = 'base', set = 'amb@prop_human_seat_chair@male@generic@idle_a',
         idles = { idle_a = 4900, idle_b = 3400, idle_c = 7300 } },
@@ -87,6 +91,7 @@ local moves = {
     desk     = { turn = 25, down = 1.0, ms = 2600 },
     type     = { both = { 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 8700 } },
     write    = { both = { 'missheistdockssetup1clipboard@idle_a', 'idle_a', 5800 }, prop = 'pad' },
+    board    = { turn = 0, down = -5.0, ms = 5000 },
     papers   = { both = { 'missheistdockssetup1clipboard@idle_a', 'idle_c', 12100 }, prop = 'pad' },
     text     = { hold = 'text', from = 7000, to = 18000 },
     call     = { hold = 'call', from = 10000, to = 24000 },
@@ -98,6 +103,8 @@ local props = {
     phone = { { 'prop_phone_ing', 28422 } },
     cup   = { { 'p_amb_coffeecup_01', 28422 } },
     map   = { { 'prop_tourist_map_01', 28422 } },
+    broom = { { 'prop_tool_broom', 28422 } },
+    card  = { { 'p_ld_id_card_01', 28422 } },
     pad   = { { 'prop_notepad_01', 18905, vec3(0.1, 0.02, 0.05), vec3(10.0, 0.0, 0.0) },
               { 'prop_pencil_01', 58866, vec3(0.11, -0.02, 0.001), vec3(-120.0, 0.0, 0.0) } },
 }
@@ -123,6 +130,13 @@ local roles = {
         { 'idle', 5 }, { { 'left', 'right' }, 4 }, { 'around', 3 }, { 'edgy', 1 }, { 'knuckles', 2 }, { 'hands', 2 }, { 'nose', 2 }, { 'call', 1 }, { 'text', 1 }, { 'hair', 1 } } },
     clerk = { m = { 'counter', 'counter_easy' }, f = { 'counter' }, rest = { 1200, 4500 }, does = {
         { 'idle', 3 }, { 'type', 4 }, { { 'desk', 'write' }, 3 }, { { 'desk', 'papers' }, 2 }, { { 'desk', 'watch', 'around' }, 2 }, { 'eyes', 1 }, { 'neck', 1 }, { 'back', 1 }, { 'nose', 1 }, { 'forehead', 1 } } },
+    -- customer service, on a chair behind a desk
+    info = { m = { 'm_seat' }, f = { 'f_seat' }, rest = { 1500, 5000 }, does = {
+        { 'idle', 2 }, { 'type', 5 }, { { 'desk', 'write' }, 3 }, { { 'desk', 'papers' }, 2 }, { { 'left', 'right' }, 2 }, { 'call', 1 }, { 'watch', 1 }, { 'eyes', 1 }, { 'hair', 1 } } },
+    sweeper = { m = { 'sweep' }, f = { 'sweep' }, rest = { 1500, 4000 }, does = { { 'idle', 6 }, { 'left', 1 }, { 'right', 1 } } },
+    cleaner = { m = { 'broom' }, f = { 'broom' }, rest = { 2000, 5000 }, does = { { 'idle', 1 }, { { 'left', 'right' }, 3 }, { 'left', 2 }, { 'right', 2 } } },
+    reader = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 400, 1500 }, does = { { 'board', 6 }, { { 'board', 'watch' }, 2 }, { 'idle', 1 } } },
+    coffee = { m = { 'coffee' }, f = { 'coffee' }, rest = { 2500, 7000 }, does = { { 'idle', 6 }, { 'left', 2 }, { 'right', 2 }, { 'board', 1 } } },
     guard = { m = { 'guard', 'guard_belt' }, f = { 'f_crossed' }, rest = { 2500, 7000 }, does = {
         { 'idle', 5 }, { { 'left', 'right' }, 5 }, { 'around', 3 }, { 'left', 2 }, { 'right', 2 }, { 'watch', 1 }, { 'neck', 1 }, { 'nose', 1 } } },
     seated = { m = { 'm_seat' }, f = { 'f_seat' }, rest = { 2500, 9000 }, does = {
@@ -138,4 +152,18 @@ local talk = {
     hears = { { 'gesture_nod_yes_soft', 1200 }, { 'gesture_head_no', 1100 }, { 'gesture_nod_yes_hard', 1000 } },
 }
 
-return { stances = stances, moves = moves, props = props, holds = holds, roles = roles, talk = talk }
+-- Something done now, because the script says so (`Act`): the steps for each sex, in order.
+local acts = {
+    -- at a ticket machine or a cash machine: choose, pay, and take what comes out
+    machine = {
+        m = { { 'amb@prop_human_atm@male@enter', 'enter', 4300 }, { 'amb@prop_human_atm@male@idle_a', 'idle_a', 9000 }, { 'amb@prop_human_atm@male@exit', 'exit', 7500, 'card' } },
+        f = { { 'amb@prop_human_atm@female@enter', 'enter', 4400 }, { 'amb@prop_human_atm@female@idle_a', 'idle_a', 5200 }, { 'amb@prop_human_atm@female@exit', 'exit', 14700, 'card' } },
+    },
+    -- the buttons of a drinks machine
+    buttons = {
+        m = { { 'amb@prop_human_parking_meter@male@enter', 'enter', 1400 }, { 'amb@prop_human_parking_meter@male@idle_a', 'idle_a', 6400 }, { 'amb@prop_human_parking_meter@male@exit', 'exit', 1300 } },
+        f = { { 'amb@prop_human_parking_meter@female@enter', 'enter_female', 1400 }, { 'amb@prop_human_parking_meter@female@idle_a', 'idle_a_female', 6400 }, { 'amb@prop_human_parking_meter@female@exit', 'exit_female', 1200 } },
+    },
+}
+
+return { acts = acts, stances = stances, moves = moves, props = props, holds = holds, roles = roles, talk = talk }

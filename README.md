@@ -188,10 +188,12 @@ exports.dps_npc:Live(ped, { role = 'commuter', seed = 4711 })
 | Call | Returns | What it does |
 |---|---|---|
 | `Live(ped, who)` | `true` or `false` | The ped rests in a stance, and every few seconds does something small once |
-| `Rest(ped)` | `true` or `false` | Stops it and takes away what is in their hands. Call it before the ped walks or is hidden. |
+| `Rest(ped, keep)` | `true` or `false` | Stops it and takes away what is in their hands. Call it before the ped walks or is hidden. With `keep` a broom or a cup stays in the hand; call `Live` again after the walk. |
+| `Act(ped, name)` | milliseconds, or `false` | Does something now, once: `machine` (choose, pay, take the ticket) or `buttons` (a drinks machine) |
 | `IsLiving(ped)` | `true` or `false` | `true` once the ped is in the stance: the moment to show somebody made out of sight |
 
-- Roles: `waiting`, `commuter`, `tired`, `tourist`, `hustler`, `clerk`, `guard`, `seated`, and
+- Roles: `waiting`, `commuter`, `tired`, `tourist`, `hustler`, `clerk`, `guard`, `seated`, `info`
+  (at a desk), `sweeper` and `cleaner` (with a broom), `coffee`, `reader` (looks up at a board), and
   `talker` for two people with the same `seed` and `side` 1 and 2, who take turns to speak.
 - What comes when is rolled from `seed` and the server's clock. Give the same seed in every
   player's game and everybody sees the same, with nothing sent over the network.
@@ -244,6 +246,8 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.3.0** `Act`: use a machine now. Roles for customer service, cleaning and coffee. `Rest` can leave
+  a broom in the hand for a walk. Not seen in game yet.
 - **0.2.1** Everybody near each other does something different. Not seen in game yet.
 - **0.2.0** People who behave like people: `Live`, `Rest` and `IsLiving`. Used first by `dps_trains`.
   Not seen in game yet.
