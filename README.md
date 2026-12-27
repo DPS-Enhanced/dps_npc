@@ -195,6 +195,9 @@ exports.dps_npc:Live(ped, { role = 'commuter', seed = 4711 })
   `talker` for two people with the same `seed` and `side` 1 and 2, who take turns to speak.
 - What comes when is rolled from `seed` and the server's clock. Give the same seed in every
   player's game and everybody sees the same, with nothing sent over the network.
+- People within 25 m of each other do not start the same thing within 6 seconds, and at most
+  two of them are on the phone. Somebody who comes near later can see one small move differ until
+  the next two-minute round.
 - The stances, moves and roles are in `data/life.lua`. Their lengths and the legs were measured
   in the game's own files, so nobody stands in a sitting pose.
 - It only plays animations. Placing the ped on the floor or the seat is up to the script.
@@ -241,6 +244,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.2.1** Everybody near each other does something different. Not seen in game yet.
 - **0.2.0** People who behave like people: `Live`, `Rest` and `IsLiving`. Used first by `dps_trains`.
   Not seen in game yet.
 - **0.1.0** First version: the gang list, the roster, the registry, pockets, alerts and the

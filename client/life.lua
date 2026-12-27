@@ -11,19 +11,30 @@ local LIFE = lib.load('data.life')
 local BLOCK = 120000        -- ms planned at a time; the stance can change with each
 local LATE = 900            -- ms after which something missed is left out
 local TICK = 200
+local APART = 6000         -- ms between two people near each other starting the same thing
+local NEAR = 25.0           -- metres that count as near each other
+local PHONES = 2            -- people near each other who may be on the phone at once
 local UPPER_ONCE, UPPER_LOOP, FULL_LOOP, FULL_ONCE = 48, 49, 1, 2
 
 local lives = {}            -- [ped] = who they are and what they are doing
 local uses = {}             -- [clip set] = how many people need it now
 local running = false
 
+-- Dice that fall the same in every player's game. Stirred well: people in one crowd have seeds that
+-- lie close together, and must still not do the same thing at the same time.
+local function stir(s)
+    s = ((s ~ (s >> 16)) * 0x7feb352d) & 0xFFFFFFFF
+    s = ((s ~ (s >> 15)) * 0x846ca68b) & 0xFFFFFFFF
+    return s ~ (s >> 16)
+end
+
 local function dice(...)
     local s = 2166136261
-    for _, seed in ipairs({ ... }) do s = ((s ~ (seed & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF end
+    for _, seed in ipairs({ ... }) do s = stir((s ~ (seed & 0xFFFFFFFF)) + 0x9e3779b9 & 0xFFFFFFFF) end
     return function(a, b)
         if not b then a, b = 1, a end
-        s = (s * 1664525 + 1013904223) & 0xFFFFFFFF
-        return a + (s >> 8) % (b - a + 1)
+        s = (s + 0x9e3779b9) & 0xFFFFFFFF
+        return a + stir(s) % (b - a + 1)
     end
 end
 
@@ -135,6 +146,46 @@ local function makePlan(p, block)
             at = at + step.ms + 300
         end
         at = at + roll(role.rest[1], role.rest[2])
+    end
+end
+
+-- ============================================
+-- Not two people doing the same thing together
+-- ============================================
+local function keyOf(step)
+    return step.full and step.dict .. step.clip or step.hold and 'phone' or step.name
+end
+
+-- Did one of the others just start this too? Read from the plans, so it comes out the same in every
+-- player's game. The one who starts first, or has the lower seed, goes ahead.
+local function isTaken(p, step, others)
+    local mine, key, phones = p.plan.block * BLOCK + step.at - p.offset, keyOf(step), 0
+    for _, q in ipairs(others) do
+        for _, s in ipairs(q.plan and q.role ~= 'talker' and q.plan.list or {}) do
+            if keyOf(s) == key then
+                local ahead = mine - (q.plan.block * BLOCK + s.at - q.offset)
+                if ahead > 0 or ahead == 0 and q.seed < p.seed then
+                    if ahead < APART then return true end
+                    if step.hold and ahead < s.ms then phones = phones + 1 end
+                end
+            end
+        end
+    end
+    return phones >= PHONES
+end
+
+-- Something else instead, that fits in the same time: nil when there is nothing.
+local function insteadOf(p, step, others)
+    local roll, stance = dice(p.seed, p.plan.block, step.at), p.plan.stance
+    local names = { 'idle', 'left', 'right', 'down', 'around', 'idle', 'nose', 'hair', 'back' }
+    local first = roll(#names)
+    for i = 0, #names - 1 do
+        local steps = stepsOf(names[(first + i) % #names + 1], p.sex, stance, roll)
+        local other = steps and steps[1]
+        if other and other.ms <= step.ms + 1500 and (not other.dict or p.dicts[other.dict]) then
+            other.at = step.at
+            if not isTaken(p, other, others) then return other end
+        end
     end
 end
 
@@ -309,7 +360,23 @@ local function live(p, ped, clock, now)
     local list = p.plan.list
     while list[p.next] and into > list[p.next].at + LATE do p.next = p.next + 1 end
     local step = list[p.next]
-    if step and into >= step.at and begin(p, ped, step, now) then p.next = p.next + 1 end
+    if not step or into < step.at then return end
+    if p.role ~= 'talker' and not step.sure then
+        local at, others = GetEntityCoords(ped), {}
+        for other, q in pairs(lives) do
+            if other ~= ped and DoesEntityExist(other) and #(GetEntityCoords(other) - at) < NEAR then others[#others + 1] = q end
+        end
+        if isTaken(p, step, others) then
+            step = insteadOf(p, step, others)
+            if not step then
+                p.next = p.next + 1
+                return
+            end
+            list[p.next] = step
+        end
+        step.sure = true
+    end
+    if begin(p, ped, step, now) then p.next = p.next + 1 end
 end
 
 local function run()
