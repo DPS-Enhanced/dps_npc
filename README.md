@@ -17,9 +17,10 @@ and its own ped count. `dps_npc` is the one place for those things.
 | Registry | Which peds a DPS script manages, who owns each, and who is busy with it |
 | Pockets | One generator, so a ped carries the same things whoever looks |
 | Alerts | Police calls about NPCs, rate limited by area |
+| Life | NPCs that behave like people: a role, a stance, and small things done once |
 | Budget | One ped count for an area and one for the server, shared by every NPC script |
 
-It does nothing visible by itself. It spawns no ped, draws nothing and has no database table.
+It does nothing visible by itself: a script has to hand it a ped. It spawns no ped, draws nothing and has no database table.
 
 ```lua
 -- A script that spawned a gang member tells the others about it:
@@ -178,6 +179,26 @@ least 2 minutes apart.
 - A ped that exists only on one game has no pockets. Those are kept on the server.
 - An entry goes when its ped is gone, and when the resource that registered it stops.
 
+### Client: people who behave like people
+
+```lua
+exports.dps_npc:Live(ped, { role = 'commuter', seed = 4711 })
+```
+
+| Call | Returns | What it does |
+|---|---|---|
+| `Live(ped, who)` | `true` or `false` | The ped rests in a stance, and every few seconds does something small once |
+| `Rest(ped)` | `true` or `false` | Stops it and takes away what is in their hands. Call it before the ped walks or is hidden. |
+| `IsLiving(ped)` | `true` or `false` | `true` once the ped is in the stance: the moment to show somebody made out of sight |
+
+- Roles: `waiting`, `commuter`, `tired`, `tourist`, `hustler`, `clerk`, `guard`, `seated`, and
+  `talker` for two people with the same `seed` and `side` 1 and 2, who take turns to speak.
+- What comes when is rolled from `seed` and the server's clock. Give the same seed in every
+  player's game and everybody sees the same, with nothing sent over the network.
+- The stances, moves and roles are in `data/life.lua`. Their lengths and the legs were measured
+  in the game's own files, so nobody stands in a sitting pose.
+- It only plays animations. Placing the ped on the floor or the seat is up to the script.
+
 ### Both sides: the data
 
 Loaded as the global `DpsNpc`. To use it, add the files to your manifest:
@@ -220,5 +241,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.2.0** People who behave like people: `Live`, `Rest` and `IsLiving`. Used first by `dps_trains`.
+  Not seen in game yet.
 - **0.1.0** First version: the gang list, the roster, the registry, pockets, alerts and the
   budget. Not seen in game yet.
