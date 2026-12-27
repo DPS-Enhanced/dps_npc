@@ -96,6 +96,14 @@ local function cast(data, time, hour)
         add({ k = 'table', m = guest(alone and math.random(2) == 1 and 'women' or 'men'), i = order[n], s = 1, a = alone or nil })
         if not alone then add({ k = 'table', m = guest(couple and 'women' or 'men') or anybody(), i = order[n], s = 2 }) end
     end
+    order = {}
+    for i = 1, #data.square do order[i] = i end
+    order = shuffled(order)
+    for n = 1, math.min(time.square or 0, #order) do
+        local couple = math.random(100) <= 65
+        add({ k = 'square', m = somebody('men'), i = order[n], s = 1 })
+        add({ k = 'square', m = somebody(couple and 'women' or 'men'), i = order[n], s = 2 })
+    end
     if (time.restaurant or 0) >= 7 then
         add({ k = 'waiting', m = somebody('men'), s = 1 })
         add({ k = 'waiting', m = somebody('women'), s = 2 })

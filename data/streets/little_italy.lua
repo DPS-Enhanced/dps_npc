@@ -13,10 +13,10 @@ return {
     -- who look the part.
     times = {
         { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true, curb = 2 },
-        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2 },
-        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7 },
-        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8, curb = 2 },
-        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3 },
+        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2, square = 3 },
+        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7, square = 7 },
+        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8, curb = 2, square = 8 },
+        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3, square = 3 },
     },
 
     -- The same people every day.
@@ -33,7 +33,10 @@ return {
         { model = 's_m_m_janitor',     from = 6,  till = 14, round = 'sweeper' },
         -- in the food truck; inside: he stands on its floor, not on the street below
         { model = 's_m_m_strvend_01',  from = 10, till = 2,  stand = vec4(698.76, -738.83, 26.87, 103.43), role = 'vendor', inside = true, uniform = true },
-        -- the restaurant's own
+        -- the restaurant on the square
+        { model = 's_m_y_clubbar_01',  from = 8,  till = 2,  round = 'square_waiter' },
+        { model = 's_f_y_clubbar_01',  from = 8,  till = 2,  round = 'square_waitress' },
+        -- the terrace's own
         { model = 's_m_y_busboy_01',   from = 8,  till = 22, round = 'busboy' },
         { model = 's_f_y_clubbar_02',  from = 11, till = 22, round = 'waitress' },
         { model = 'mp_f_boatstaff_01', from = 11, till = 22, stand = vec4(680.40, -758.90, 24.05, 229.0), role = 'waiter' },   -- hostess
@@ -88,6 +91,19 @@ return {
             { at = vec4(680.30, -753.60, 24.05, 270.0), role = 'waiter' },
             { at = vec4(680.30, -756.60, 24.05, 270.0), role = 'waiter' },
         } },
+        square_waiter = { lane = 'x', hub = vec3(718.35, -770.00, 25.60), ms = { 6000, 15000 }, places = {
+            { at = vec4(718.35, -764.90, 25.60, 180.0), role = 'waiting' },
+            { at = vec4(718.35, -768.60, 25.60, 90.0), role = 'waiter' },
+            { at = vec4(718.35, -771.80, 25.60, 270.0), role = 'waiter' },
+            { at = vec4(718.35, -773.40, 25.60, 90.0), role = 'waiter' },
+            { at = vec4(718.35, -776.30, 25.60, 270.0), role = 'waiter' },
+        } },
+        square_waitress = { lane = 'x', hub = vec3(721.80, -770.00, 25.47), ms = { 6000, 15000 }, places = {
+            { at = vec4(721.80, -779.20, 25.32, 180.0), role = 'waiting' },
+            { at = vec4(721.80, -767.30, 25.52, 90.0), role = 'waiter' },
+            { at = vec4(721.80, -771.80, 25.44, 90.0), role = 'waiter' },
+            { at = vec4(721.80, -776.30, 25.37, 90.0), role = 'waiter' },
+        } },
         sweeper = { ms = { 25000, 50000 }, role = 'sweeper', walk = { 'plaza', 'corner', 'pizza' } },
     },
 
@@ -110,9 +126,23 @@ return {
         { vec4(680.67, -737.78, 24.05, 180.0), vec4(680.67, -739.77, 24.05, 0.0) },
         waiting = { vec4(681.20, -759.60, 24.05, 223.0), vec4(681.95, -760.40, 24.05, 43.0) },    -- for a table
     },
+    -- The restaurant on the square: two at a time face each other; two pairs share a big table.
+    square = {
+        { vec4(719.35, -775.76, 25.52, 180.0), vec4(719.47, -776.79, 25.52, 0.0) },
+        { vec4(720.25, -775.76, 25.52, 180.0), vec4(720.37, -776.79, 25.52, 0.0) },
+        { vec4(719.35, -771.28, 25.60, 180.0), vec4(719.47, -772.31, 25.60, 0.0) },
+        { vec4(720.25, -771.28, 25.60, 180.0), vec4(720.37, -772.31, 25.60, 0.0) },
+        { vec4(719.35, -766.80, 25.67, 180.0), vec4(719.47, -767.84, 25.67, 0.0) },
+        { vec4(720.25, -766.80, 25.67, 180.0), vec4(720.37, -767.84, 25.67, 0.0) },
+        { vec4(716.28, -766.35, 25.67, 271.0), vec4(717.31, -766.22, 25.67, 91.0) },
+        { vec4(716.29, -767.25, 25.66, 271.0), vec4(717.32, -767.11, 25.66, 91.0) },
+        { vec4(716.44, -775.30, 25.53, 195.0), vec4(716.53, -777.66, 25.49, 0.0) },
+        { vec4(716.53, -772.13, 25.58, 190.0), vec4(716.53, -774.57, 25.54, 355.0) },
+    },
     benches = {
         vec4(740.43, -779.93, 25.48, 182.0), vec4(697.84, -722.25, 26.88, 90.0), vec4(697.86, -698.44, 26.94, 90.0),
         vec4(761.50, -767.48, 25.56, 270.0), vec4(761.50, -771.27, 25.52, 270.0), vec4(759.01, -678.47, 27.87, 270.0),
+        vec4(712.23, -780.68, 25.48, 174.0),
         vec4(686.36, -815.79, 25.00, 270.0), vec4(688.48, -706.60, 25.42, 93.0),
     },
 
@@ -151,10 +181,6 @@ return {
         { point = 496, at = vec4(763.62, -762.88, 25.61, 215.0) },
         { point = 358, at = vec4(756.88, -821.12, 25.27, 261.0) },      -- mail
         { point = 395, at = vec4(737.12, -742.88, 26.74, 58.0) },
-        { point = 270, at = vec4(717.12, -772.62, 25.58, 139.0) },      -- the tables on the square
-        { point = 404, at = vec4(717.12, -777.12, 25.51, 45.0) },
-        { point = 195, at = vec4(719.88, -770.88, 25.61, 179.0) },
-        { point = 168, at = vec4(719.88, -766.38, 25.69, 179.0) },
         { point = 127, at = vec4(702.62, -693.88, 27.11, 180.0) },      -- shop windows
         { point = 196, at = vec4(723.88, -700.38, 27.52, 90.0) },
         { point = 94,  at = vec4(723.88, -716.38, 27.08, 90.0) },
@@ -191,13 +217,17 @@ return {
             'a_m_m_bevhills_01', 'a_m_m_bevhills_02', 'u_m_m_jewelthief' },
         mix = { 'a_m_y_vinewood_01', 'a_m_y_vinewood_02', 'a_m_y_bevhills_02', 'a_m_y_business_01', 'a_m_m_prolhost_01', 'u_m_m_bankman',
             'a_m_m_tourist_01', 'a_m_y_hipster_01', 'a_m_y_gencaspat_01', 'a_m_m_indian_01', 'a_m_y_stbla_02', 'a_m_y_ktown_01',
-            'a_m_y_latino_01', 's_m_m_postal_01', 'a_m_m_malibu_01' },
+            'a_m_y_latino_01', 's_m_m_postal_01', 'a_m_m_malibu_01', 'a_m_y_busicas_01', 'a_m_m_ktown_01', 'a_m_y_hipster_03',
+            'a_m_y_vinewood_03', 'a_m_m_golfer_01', 'a_m_m_socenlat_01', 'a_m_y_eastsa_01', 'a_m_y_genstreet_01', 'a_m_y_indian_01',
+            'a_m_y_stlat_01', 'a_m_m_hasjew_01', 'a_m_y_carclub_01' },
     },
     women = {
         mob = { 'a_f_m_bevhills_01', 'a_f_m_bevhills_02', 'a_f_m_business_02', 'a_f_y_bevhills_01', 'a_f_y_bevhills_02', 'a_f_y_bevhills_03',
             'a_f_y_bevhills_04', 'a_f_y_business_01', 'a_f_y_smartcaspat_01', 'a_f_y_vinewood_04', 'ig_agatha', 'csb_denise_friend',
             'u_f_y_hotposh_01', 'u_f_y_jewelass_01' },
         mix = { 'a_f_y_clubcust_01', 'a_f_o_ktown_01', 'a_f_m_downtown_01', 'a_f_y_indian_01', 'a_f_m_ktown_02', 'a_f_y_hipster_01',
-            'a_f_y_business_02', 'a_f_m_tourist_01', 'a_f_y_gencaspat_01', 'a_f_y_soucent_01', 's_f_y_scrubs_01' },
+            'a_f_y_business_02', 'a_f_m_tourist_01', 'a_f_y_gencaspat_01', 'a_f_y_soucent_01', 's_f_y_scrubs_01',
+            'a_f_y_business_03', 'a_f_y_business_04', 'a_f_y_hipster_02', 'a_f_y_hipster_04', 'a_f_y_vinewood_01', 'a_f_y_vinewood_02',
+            'a_f_y_vinewood_03', 'a_f_y_bevhills_05', 'a_f_y_scdressy_01', 'a_f_m_ktown_01', 'a_f_y_eastsa_03', 's_f_m_shop_high' },
     },
 }
