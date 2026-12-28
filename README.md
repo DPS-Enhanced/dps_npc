@@ -288,6 +288,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.6.4** The man who guards the table on the terrace has another face. Not seen in game yet.
 - **0.6.3** Seven new Italian faces in Little Italy, in the place of others, so there are not more people. Not seen in game yet.
 - **0.6.2** Fewer passers-by in Little Italy, about 15 less at the busiest hours and 12 less at night. The family, the regulars and the staff all stay, and nearly everybody else looks the part. Not seen in game yet.
 - **0.6.1** The children and their family are never out after dark, also when the server and the game do not agree on the hour. Not seen in game yet.
