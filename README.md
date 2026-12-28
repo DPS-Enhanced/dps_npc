@@ -215,13 +215,14 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 |---|---|
 | 2 AM to 7 AM | About 10, men mostly from the mob list |
 | 7 AM to 11 AM | About 29 to 40 |
-| 11 AM to 8 PM | About 70, with a family at one long table, two kids, and the restaurant terrace busy |
-| 8 PM to 10 PM | About 62 to 72: the terrace at its fullest and the first people at the club door |
+| 11 AM to 8 PM | About 65, with a family at one long table, two kids, and the restaurant terrace busy |
+| 8 PM to 10 PM | About 57 to 67: the terrace at its fullest and the first people at the club door |
 | 10 PM to 2 AM | About 34, with a line at the club door |
 
 - The restaurant terrace has ten tables, one of them the boss's. `restaurant` in each time of day says how many are taken;
   a busboy and a waitress go round them.
 - The restaurant on the square works the same way with `square`: ten pairs of seats, a waiter and a waitress.
+  `square` is the number of pairs, `squareAlone = 1` adds somebody on their own: 9 guests by day, 11 in the evening.
 - Twenty regulars come at their own hours, the same faces every day: four old men at cards, a
   grandmother, a woman on a bench, a food truck vendor, a waiter, a busboy, a waitress, a hostess, a bartender, two men at the way in, a street sweeper, and a boss at his own table with his lieutenant and a guard. Everybody else changes with the time
   of day, and every five minutes while nobody is within 230 m.
@@ -233,6 +234,11 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 - A person is made hidden, set on the floor or the seat, checked, and only then shown.
 - When a player within 130 m of the middle has a gun out, everybody within 60 m of it runs. They come back 90
   seconds after the last gun was seen. The server checks the gun and the place itself.
+- Rain: in `RAIN` and `THUNDER` everybody looks up, and 10 to 32 seconds later hurries to the nearest roof, at most
+  75 m on foot. `little_italy_rain.lua` holds 85 measured places. Whoever finds none goes home, the family always. Nearly half
+  of the walkers and the women at the curb put up an umbrella. Guards and the food truck stay. When it is dry again
+  they walk back to their table or corner. The server reads the weather from `night_natural_disasters`; without it
+  there is no rain for the street. To try it: `/weather RAIN`.
 - The two kids are only there by day, one beside a parent and one playing next to the family's table.
 - The models include add-on and replaced peds of the DPS server. Change the lists for another server.
 
@@ -278,6 +284,8 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.5.1** Five fewer guests at the restaurant on the square. Not seen in game yet.
+- **0.5.0** Rain: people on a street look for a roof, put up an umbrella or go home. New role `shelter`. Not seen in game yet.
 - **0.4.4** The restaurant on the square has guests and staff. Not seen in game yet.
 - **0.4.3** A vendor in the food truck. New role `vendor`. Not seen in game yet.
 - **0.4.2** The restaurant terrace has a boss at his own table, staff and guests of its own; clothes change. Not seen in game yet.

@@ -8,6 +8,8 @@ local CHECK <const> = 30000         -- ms between looks at the clock and at who 
 local FRESH <const> = 10            -- after this many looks everybody changes, if nobody is near
 local CALM <const> = 90000          -- ms after the last gun was seen before people come back
 local PAUSE <const> = 5000          -- ms between two alarms from one player
+local WET <const> = { RAIN = true, THUNDER = true, RAIN_HALLOWEEN = true }
+local WEATHER <const> = 'night_natural_disasters'
 local UNARMED <const> = joaat('WEAPON_UNARMED') & 0xFFFFFFFF
 
 local streets = {}      -- [id] = { data =, time =, looks =, calmAt = }
@@ -99,6 +101,9 @@ local function cast(data, time, hour)
     order = {}
     for i = 1, #data.square do order[i] = i end
     order = shuffled(order)
+    if time.squareAlone and order[(time.square or 0) + 1] then
+        add({ k = 'square', m = somebody(math.random(2) == 1 and 'women' or 'men'), i = order[(time.square or 0) + 1], s = 1, a = true })
+    end
     for n = 1, math.min(time.square or 0, #order) do
         local couple = math.random(100) <= 65
         add({ k = 'square', m = somebody('men'), i = order[n], s = 1 })
@@ -221,13 +226,38 @@ end)
 
 AddEventHandler('playerDropped', function() lastCall[source] = nil end)
 
+-- Does it rain? One answer for every player. After rain it drips on for a while (CLEARING): still wet then.
+local weather
+local function lookUp()
+    local now
+    if GetResourceState(WEATHER) == 'started' then
+        local ok, said = pcall(function() return exports[WEATHER]:GetCurrentWeather() end)
+        if ok and type(said) == 'string' then
+            now = said:upper()
+        elseif weather ~= false then
+            weather = false
+            lib.print.warn(('street: %s did not say what the weather is: %s'):format(WEATHER, ok and json.encode(said) or said))
+        end
+    end
+    if not now or now == weather then return end
+    local first = weather == nil
+    weather = now
+    local rain = WET[now] or now == 'CLEARING' and GlobalState.streetRain or false
+    if first or rain ~= GlobalState.streetRain then
+        GlobalState.streetRain = rain
+        lib.print.info(('street: %s, %s'):format(now, rain and 'people look for a roof' or 'dry'))
+    end
+end
+
 CreateThread(function()
+    GlobalState.streetRain = false
     for _, id in ipairs(STREETS) do
         streets[id] = { data = lib.load('data.streets.' .. id), looks = 0 }
         GlobalState['streetAlarm:' .. id] = nil
     end
     local wait = 0
     while true do
+        lookUp()
         for id, street in pairs(streets) do
             if street.calmAt and GetGameTimer() > street.calmAt then
                 street.calmAt = nil

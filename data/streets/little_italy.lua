@@ -7,6 +7,7 @@ return {
     centre = vec3(726.0, -745.0, 26.5),
     reach = 230.0,          -- metres: nobody that close means everybody can change
     ways = 'little_italy_ways',
+    rain = 'little_italy_rain',     -- the places under a roof
 
     -- The first one whose hour has come counts. seats: pairs at the tables. groups: talking on their
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
@@ -14,8 +15,8 @@ return {
     times = {
         { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true, curb = 2 },
         { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2, square = 3 },
-        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7, square = 7 },
-        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8, curb = 2, square = 8 },
+        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 7, square = 4, squareAlone = 1 },
+        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 8, curb = 2, square = 5, squareAlone = 1 },
         { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3, square = 3 },
     },
 
