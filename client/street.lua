@@ -303,7 +303,7 @@ local function personOf(street, entry, seed, day)
     elseif entry.k == 'table' then
         place(data.restaurant[entry.i][entry.s], true, not entry.a and (seed + 307 * entry.i) & 0x7FFFFFFF or nil, entry.s)
     elseif entry.k == 'square' then
-        place(data.square[entry.i][entry.s], true, (seed + 503 * entry.i) & 0x7FFFFFFF, entry.s)
+        place(data.square[entry.i][entry.s], true, not entry.a and (seed + 503 * entry.i) & 0x7FFFFFFF or nil, entry.s)
     elseif entry.k == 'waiting' then
         place(data.restaurant.waiting[entry.s], false, (seed + 401) & 0x7FFFFFFF, entry.s)
     elseif entry.k == 'bench' then

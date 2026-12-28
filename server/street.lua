@@ -101,6 +101,9 @@ local function cast(data, time, hour)
     order = {}
     for i = 1, #data.square do order[i] = i end
     order = shuffled(order)
+    if time.squareAlone and order[(time.square or 0) + 1] then
+        add({ k = 'square', m = somebody(math.random(2) == 1 and 'women' or 'men'), i = order[(time.square or 0) + 1], s = 1, a = true })
+    end
     for n = 1, math.min(time.square or 0, #order) do
         local couple = math.random(100) <= 65
         add({ k = 'square', m = somebody('men'), i = order[n], s = 1 })
