@@ -52,6 +52,17 @@ return {
         { model = 'ig_roccopelosi',    from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
     },
 
+    -- Where they live: along the walls of the courtyard at the end of the dead end alley. Who goes home
+    -- for the night walks there and is gone at the wall; in the morning they come from there.
+    homes = {
+        { at = vec4(700.60, -757.30, 25.47, 0.0),   point = 538 },
+        { at = vec4(702.20, -757.40, 25.47, 0.0),   point = 538 },
+        { at = vec4(705.20, -759.90, 25.47, 270.0), point = 538 },
+        { at = vec4(693.80, -761.60, 25.48, 90.0),  point = 537 },
+        { at = vec4(693.80, -764.60, 25.49, 90.0),  point = 536 },
+        { at = vec4(697.20, -769.70, 25.54, 270.0), point = 536 },
+    },
+
     -- Sunday dinner every day: the rest of the family at the same tables, and the children beside them.
     family = {
         seats = {

@@ -24,6 +24,8 @@ local GESTURES <const> = { m = 'gestures@m@standing@casual', f = 'gestures@f@sta
 local DROPS <const> = { { 'gesture_damn', 2000 }, { 'gesture_why', 1000 }, { 'gesture_shrug_hard', 1000 }, { 'gesture_displeased', 2000 } }
 local SHAKE <const> = { 'reaction@shake_it_off@', 'dustoff', 2000 }
 local WORLD <const>, THINGS <const> = 1, 16
+-- Going home: spread over this long (ms), given up after that long, and % of the passers-by who live here.
+local SPREAD <const>, LATE <const>, STAYS <const> = 45000, 240000, 35
 
 -- People who live on the street do not live on this one.
 local ROUGH <const> = { 'a_f_m_tramp_01', 'a_f_m_trampbeac_01', 'a_m_m_tramp_01', 'a_m_m_trampbeac_01', 'a_m_o_tramp_01',
@@ -138,7 +140,7 @@ local function remove(p)
     end
     p.ped, p.shown, p.running, p.wants = nil, false, nil, nil
     p.trip, p.wet, p.seated, p.here = nil, nil, nil, nil
-    p.moved, p.stuck = nil, nil
+    p.moved, p.stuck, p.door, p.homing = nil, nil, nil, nil
 end
 
 -- The seat, felt from its front edge back to the backrest: how far ahead of the middle the hips go,
@@ -480,8 +482,8 @@ end
 -- ============================================
 -- One person
 -- ============================================
-local function make(street, p, clock, wet)
-    local roof = wet and p.rain.roof
+local function make(street, p, clock, wet, door)
+    local roof = door or wet and p.rain.roof
     local at, leg, part = roof and roof.at or p.at, 1, nil
     local sits = p.sits and not roof
     local heading, x, y, known
@@ -531,7 +533,10 @@ local function make(street, p, clock, wet)
     p.there = not (part and part.points)
     p.points = part and part.points
     p.wet, p.seated, p.here = wet, sits, roof and tostring(roof) or p.spot
-    if roof then
+    p.door = door
+    if door then
+        p.there, p.points, p.here = true, nil, p.spot
+    elseif roof then
         p.there, p.points = true, nil
         Life.Live(ped, { role = 'shelter', seed = p.seed })
     elseif not p.stops and not (wet and p.rain.brolly) then
@@ -666,6 +671,7 @@ end
 -- Where a walk starts: from a roof the measured point, else what is open from here.
 local function startPoint(street, p)
     local at, roof = GetEntityCoords(p.ped), p.rain and p.rain.roof
+    if p.door then return p.door.point end
     if roof and #(at.xy - roof.at.xy) < 1.0 then return roof.point end
     if p.at and #(at.xy - p.at.xy) < 1.2 then return nearestPoint(street.ways, p.at.xyz) end
     return openPoint(street.ways, at) or nearestPoint(street.ways, at - vec3(0.0, 0.0, 1.0))
@@ -880,6 +886,47 @@ local function vanish(p)
     end)
 end
 
+-- ============================================
+-- Home: the regulars live in the alley, and so do some of the others
+-- ============================================
+local function livesHere(street, p)
+    if not street.data.homes or p.homeByDark or p.kid or p.inside then return false end
+    return p.kind == 'regular' or p.kind == 'round' or Life.Dice(p.seed, 83)(100) <= STAYS
+end
+
+local function doorOf(street, p)
+    local homes = street.data.homes
+    return homes[Life.Dice(p.seed, 97)(#homes)]
+end
+
+-- On the way home, not all at once. Returns false for somebody who just leaves the street.
+local function goHome(street, p)
+    local now, ped = GetGameTimer(), p.ped
+    if p.homing == nil then
+        p.homing = livesHere(street, p) and 'soon' or false
+        p.homeAt = now + (p.stops and 0 or Life.Dice(p.seed, 89)(0, SPREAD))
+    end
+    if not p.homing then return false end
+    if p.homing == 'soon' then
+        if now < p.homeAt then return true end
+        local door = doorOf(street, p)
+        if street.ways.part[startPoint(street, p)] ~= street.ways.part[door.point] then
+            p.homing = false
+            return false
+        end
+        Life.Rest(ped, true)
+        standUp(p)
+        SetBlockingOfNonTemporaryEvents(ped, false)
+        p.here, p.homing, p.homeAt = nil, 'going', now
+        setOff(street, p, door.at, door.point, 1.0)
+    elseif now - p.homeAt > LATE or not p.trip then
+        p.homing = false
+        return false
+    end
+    if goOn(p) then vanish(p) end
+    return true
+end
+
 -- Returns true when somebody was made: one at a time, so it never costs a frame.
 local function tend(street, p, me, clock, alarm, taken)
     if not p.ped then
@@ -888,6 +935,19 @@ local function tend(street, p, me, clock, alarm, taken)
         local roof = wet and p.rain.roof
         local here = roof and tostring(roof) or p.spot
         if p.leaving or here and (taken[here] or street.bad[here]) then return false end
+        if p.comes then
+            -- out of their own door
+            local door, late = doorOf(street, p), GetGameTimer() - p.comes
+            if late < 0 then return false end
+            for _, other in ipairs(street.people) do
+                if other.ped and other.model == p.model then return false end
+            end
+            if not wet and not alarm and late < 60000 and #(me - door.at.xyz) < IN then
+                make(street, p, clock, false, door)
+                return p.ped ~= nil
+            end
+            p.comes = nil
+        end
         local spot = roof and roof.at.xyz or p.at and p.at.xyz
         if not spot then
             local part, into = partAt(street, p, clock)
@@ -933,8 +993,9 @@ local function tend(street, p, me, clock, alarm, taken)
         else
             local low = at.z - p.floor
             if low > 0.85 and low < 1.2 and not IsEntityInAir(ped) then
-                if p.stops and not (p.wet and p.rain.roof) then walkOn(street, p, clock) end
-                if brolly then p.shown = p.brolly ~= nil
+                if p.stops and not p.door and not (p.wet and p.rain.roof) then walkOn(street, p, clock) end
+                if p.door then p.shown = true
+                elseif brolly then p.shown = p.brolly ~= nil
                 else p.shown = not p.there or Life.IsLiving(ped) end
             end
         end
@@ -942,6 +1003,11 @@ local function tend(street, p, me, clock, alarm, taken)
             p.wants = nil
             if not p.seated then SetBlockingOfNonTemporaryEvents(ped, false) end
             show(ped)
+            if p.door then
+                local home = homeOf(street, p, clock)
+                setOff(street, p, home, nearestPoint(street.ways, home.xyz), 1.0)
+                p.door, p.comes = nil, nil
+            end
         elseif GetGameTimer() - p.made > 8000 then
             lib.print.info(('street: %s (%s) did not stand or sit at %.1f, %.1f, %.2f m above the floor'):format(p.model, p.kind, at.x, at.y, at.z - p.floor))
             remove(p)
@@ -952,7 +1018,7 @@ local function tend(street, p, me, clock, alarm, taken)
     elseif alarm and #(at.xy - alarm) < SCARED then
         runFrom(street, p, alarm)
     elseif p.leaving then
-        if unseen(p, me, at, ped) then remove(p) end
+        if not goHome(street, p) and unseen(p, me, at, ped) then remove(p) end
     elseif IsPedFleeing(ped) then
         Life.Rest(ped)
         if not IsEntityOnScreen(ped) or far > 50.0 then remove(p) end
@@ -1016,6 +1082,7 @@ local function readList(street, state)
     street.state, street.count = state.seed .. state.time .. (state.day or 0), state.people
     local entries = StreetList.Unpack(street.data, state.people)
     local new, keep, all = {}, {}, {}
+    local changing = not street.fresh and #street.people > 0      -- somebody is here to see it
     for n, entry in ipairs(entries) do
         local p = personOf(street, entry, state.seed, state.day)
         new[p.key], all[n] = p, p
@@ -1031,7 +1098,12 @@ local function readList(street, state)
             keep[#keep + 1] = p
         end
     end
-    for _, p in pairs(new) do keep[#keep + 1] = p end
+    for _, p in pairs(new) do
+        if changing and (p.kind == 'regular' or p.kind == 'round') and livesHere(street, p) then
+            p.comes = GetGameTimer() + Life.Dice(p.seed, 101)(0, SPREAD)
+        end
+        keep[#keep + 1] = p
+    end
     street.people = keep
     street.models = {}
     for _, p in ipairs(keep) do street.models[joaat(p.model)] = true end
