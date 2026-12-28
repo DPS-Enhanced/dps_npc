@@ -48,7 +48,7 @@ return {
         { model = 's_f_y_bartender_01', from = 11, till = 22, stand = vec4(682.40, -746.20, 24.05, 90.0), role = 'waiter' },   -- at the drinks
         -- the boss's table there, and the man who watches over it
         { model = 'g_m_y_armgoon_02',  from = 11, till = 22, seat = vec4(678.53, -739.35, 24.05, 200.0), talk = 6, side = 1 },
-        { model = 'g_m_m_armlieut_01', from = 11, till = 22, seat = vec4(678.53, -741.34, 24.05, 350.0), talk = 6, side = 2 },
+        { model = 'u_m_m_promourn_01', from = 11, till = 22, seat = vec4(678.53, -741.34, 24.05, 350.0), talk = 6, side = 2 },
         { model = 'ig_roccopelosi',    from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
     },
 
@@ -187,7 +187,6 @@ return {
         { point = 127, at = vec4(702.62, -693.88, 27.11, 180.0) },      -- shop windows
         { point = 196, at = vec4(723.88, -700.38, 27.52, 90.0) },
         { point = 94,  at = vec4(723.88, -716.38, 27.08, 90.0) },
-        { point = 138, at = vec4(714.38, -730.88, 26.85, 0.0) },
         { point = 46,  at = vec4(699.38, -730.38, 26.85, 0.0) },
         { point = 310, at = vec4(709.38, -745.62, 26.78, 180.0) },
         { point = 209, at = vec4(756.38, -744.38, 26.49, 180.0) },
@@ -213,10 +212,10 @@ return {
 
     -- Picked from their photos: whole, dressed, no two alike. Left out: everybody in dps_gangwars.
     crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'g_m_m_armgoon_01', 'u_m_m_aldinapoli',
-        's_m_y_doorman_01', 's_m_m_highsec_01', 'u_m_y_proldriver_01', 'ig_thornton', 'ig_tomcasino', 's_m_m_highsec_02' },
+        's_m_y_doorman_01', 's_m_m_highsec_01', 'u_m_y_proldriver_01', 'ig_thornton', 'ig_tomcasino', 's_m_m_highsec_02', 'g_m_m_armlieut_01' },
     men = {
         mob = { 'u_m_y_guido_01', 'ig_brucie2', 's_m_m_movprem_01', 'ig_davenorton', 'ig_talcc', 'ig_nervousron', 'ig_ary',
-            'u_m_m_promourn_01', 'a_m_y_smartcaspat_01', 'a_m_y_business_02', 'a_m_y_business_03', 'a_m_y_bevhills_01',
+            'a_m_y_smartcaspat_01', 'a_m_y_business_02', 'a_m_y_business_03', 'a_m_y_bevhills_01',
             'a_m_m_bevhills_01', 's_m_m_highsec_04', 'u_m_m_jewelthief' },
         mix = { 'u_m_m_jewelsec_01', 'csb_avon', 'ig_bankman', 'ig_lazlow_2', 'a_m_m_bevhills_02', 'a_m_y_vinewood_01', 'a_m_y_vinewood_02', 'a_m_y_bevhills_02', 'a_m_y_business_01', 'a_m_m_prolhost_01', 'u_m_m_bankman',
             'a_m_m_tourist_01', 'a_m_y_hipster_01', 'a_m_y_gencaspat_01', 'a_m_m_indian_01', 'a_m_y_stbla_02', 'a_m_y_ktown_01',
