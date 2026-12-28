@@ -1,7 +1,7 @@
 -- Little Italy: who is out on the street, where and when. Read by server/street.lua and client/street.lua.
 --
--- Damon, 27 December 2026: a high class mafia neighbourhood. About 30 people by day, most of them
--- around the restaurants and the club; eight regulars, everybody else changes; nobody twice.
+-- Damon, 27 December 2026: a high class mafia neighbourhood. The family, the regulars and the staff
+-- come first, with few passers-by (fewer people, less lag); everybody else changes; nobody twice.
 -- Every place was measured from the map (floor, walls, props). Mob soldiers are in dps_gangwars.
 return {
     centre = vec3(726.0, -745.0, 26.5),
@@ -15,11 +15,11 @@ return {
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
     -- who look the part.
     times = {
-        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true, curb = 2 },
-        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2, square = 3 },
-        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 5, square = 4, squareAlone = 1 },
-        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 6, curb = 2, square = 5, squareAlone = 1 },
-        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3, square = 3 },
+        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 0, groups = 1, line = 0, walkers = 1, club = true, curb = 2 },
+        { name = 'morning', from = 7,  till = 11, mob = 85,  seats = 2, benches = 1, groups = 2, line = 0, walkers = 2, restaurant = 2, square = 1 },
+        { name = 'day',     from = 11, till = 20, mob = 90,  seats = 2, benches = 1, groups = 1, line = 0, walkers = 2, family = true, restaurant = 4, square = 2 },
+        { name = 'evening', from = 20, till = 22, mob = 100, seats = 2, benches = 0, groups = 2, line = 2, walkers = 2, club = true, restaurant = 5, curb = 2, square = 3 },
+        { name = 'night',   from = 22, till = 2,  mob = 100, seats = 2, benches = 0, groups = 2, line = 3, walkers = 2, club = true, curb = 3, square = 1 },
     },
 
     -- The same people every day.
