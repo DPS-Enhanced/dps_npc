@@ -1,7 +1,7 @@
 -- Little Italy: who is out on the street, where and when. Read by server/street.lua and client/street.lua.
 --
--- Damon, 27 December 2026: a high class mafia neighbourhood. About 30 people by day, most of them
--- around the restaurants and the club; eight regulars, everybody else changes; nobody twice.
+-- Damon, 27 December 2026: a high class mafia neighbourhood. The family, the regulars and the staff
+-- come first, with few passers-by (fewer people, less lag); everybody else changes; nobody twice.
 -- Every place was measured from the map (floor, walls, props). Mob soldiers are in dps_gangwars.
 return {
     centre = vec3(726.0, -745.0, 26.5),
@@ -15,11 +15,11 @@ return {
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
     -- who look the part.
     times = {
-        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 1, groups = 2, line = 0, walkers = 3, club = true, curb = 2 },
-        { name = 'morning', from = 7,  till = 11, mob = 40,  seats = 2, benches = 3, groups = 2, line = 0, walkers = 8, restaurant = 2, square = 3 },
-        { name = 'day',     from = 11, till = 20, mob = 55,  seats = 2, benches = 2, groups = 2, line = 0, walkers = 6, family = true, restaurant = 5, square = 4, squareAlone = 1 },
-        { name = 'evening', from = 20, till = 22, mob = 65,  seats = 2, benches = 1, groups = 3, line = 3, walkers = 5, club = true, restaurant = 6, curb = 2, square = 5, squareAlone = 1 },
-        { name = 'night',   from = 22, till = 2,  mob = 75,  seats = 2, benches = 1, groups = 3, line = 5, walkers = 5, club = true, curb = 3, square = 3 },
+        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 0, groups = 1, line = 0, walkers = 1, club = true, curb = 2 },
+        { name = 'morning', from = 7,  till = 11, mob = 85,  seats = 2, benches = 1, groups = 2, line = 0, walkers = 2, restaurant = 2, square = 1 },
+        { name = 'day',     from = 11, till = 20, mob = 90,  seats = 2, benches = 1, groups = 1, line = 0, walkers = 2, family = true, restaurant = 4, square = 2 },
+        { name = 'evening', from = 20, till = 22, mob = 100, seats = 2, benches = 0, groups = 2, line = 2, walkers = 2, club = true, restaurant = 5, curb = 2, square = 3 },
+        { name = 'night',   from = 22, till = 2,  mob = 100, seats = 2, benches = 0, groups = 2, line = 3, walkers = 2, club = true, curb = 3, square = 1 },
     },
 
     -- The same people every day.
@@ -47,7 +47,7 @@ return {
         { model = 's_m_m_ccrew_03',    from = 11, till = 22, stand = vec4(679.90, -761.80, 24.05, 270.0), role = 'guard' },
         { model = 's_f_y_bartender_01', from = 11, till = 22, stand = vec4(682.40, -746.20, 24.05, 90.0), role = 'waiter' },   -- at the drinks
         -- the boss's table there, and the man who watches over it
-        { model = 'g_m_m_korboss_01',  from = 11, till = 22, seat = vec4(678.53, -739.35, 24.05, 200.0), talk = 6, side = 1 },
+        { model = 'g_m_y_armgoon_02',  from = 11, till = 22, seat = vec4(678.53, -739.35, 24.05, 200.0), talk = 6, side = 1 },
         { model = 'g_m_m_armlieut_01', from = 11, till = 22, seat = vec4(678.53, -741.34, 24.05, 350.0), talk = 6, side = 2 },
         { model = 'g_m_m_armgoon_01',  from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
     },
@@ -212,13 +212,13 @@ return {
     },
 
     -- Picked from their photos: whole, dressed, no two alike. Left out: everybody in dps_gangwars.
-    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'g_m_m_casrn_01', 'u_m_m_aldinapoli',
+    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'ig_roccopelosi', 'u_m_m_aldinapoli',
         's_m_y_doorman_01', 's_m_m_highsec_01', 'u_m_y_proldriver_01', 'ig_thornton', 'ig_tomcasino', 's_m_m_highsec_02' },
     men = {
-        mob = { 'u_m_m_jewelsec_01', 's_m_m_highsec_04', 'csb_avon', 'ig_ary', 'u_m_m_promourn_01',
-            'a_m_y_smartcaspat_01', 'ig_bankman', 'a_m_y_business_02', 'a_m_y_business_03', 'ig_lazlow_2', 'a_m_y_bevhills_01',
-            'a_m_m_bevhills_01', 'a_m_m_bevhills_02', 'u_m_m_jewelthief' },
-        mix = { 'a_m_y_vinewood_01', 'a_m_y_vinewood_02', 'a_m_y_bevhills_02', 'a_m_y_business_01', 'a_m_m_prolhost_01', 'u_m_m_bankman',
+        mob = { 'u_m_y_guido_01', 'ig_brucie2', 's_m_m_movprem_01', 'ig_davenorton', 'ig_talcc', 'ig_nervousron', 'ig_ary',
+            'u_m_m_promourn_01', 'a_m_y_smartcaspat_01', 'a_m_y_business_02', 'a_m_y_business_03', 'a_m_y_bevhills_01',
+            'a_m_m_bevhills_01', 's_m_m_highsec_04', 'u_m_m_jewelthief' },
+        mix = { 'u_m_m_jewelsec_01', 'csb_avon', 'ig_bankman', 'ig_lazlow_2', 'a_m_m_bevhills_02', 'a_m_y_vinewood_01', 'a_m_y_vinewood_02', 'a_m_y_bevhills_02', 'a_m_y_business_01', 'a_m_m_prolhost_01', 'u_m_m_bankman',
             'a_m_m_tourist_01', 'a_m_y_hipster_01', 'a_m_y_gencaspat_01', 'a_m_m_indian_01', 'a_m_y_stbla_02', 'a_m_y_ktown_01',
             'a_m_y_latino_01', 's_m_m_postal_01', 'a_m_m_malibu_01', 'a_m_y_busicas_01', 'a_m_m_ktown_01', 'a_m_y_hipster_03',
             'a_m_y_vinewood_03', 'a_m_m_golfer_01', 'a_m_m_socenlat_01', 'a_m_y_eastsa_01', 'a_m_y_genstreet_01', 'a_m_y_indian_01',
