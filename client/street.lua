@@ -22,6 +22,9 @@ local WORLD <const>, THINGS <const> = 1, 16
 local ROUGH <const> = { 'a_f_m_tramp_01', 'a_f_m_trampbeac_01', 'a_m_m_tramp_01', 'a_m_m_trampbeac_01', 'a_m_o_tramp_01',
     'a_f_m_skidrow_01', 'a_m_m_skidrow_01', 'a_m_y_methhead_01', 'a_f_y_rurmeth_01', 'a_m_m_rurmeth_01' }
 
+-- Never made by the game itself, anywhere (Damon, December 2026).
+local NEVER <const> = { `a_m_m_stlat_02` }
+
 -- ============================================
 -- Small tools
 -- ============================================
@@ -890,14 +893,15 @@ end
 -- The street
 -- ============================================
 local function readList(street, state)
-    if street.state == state.seed .. state.time .. (state.day or 0) and street.count == json.encode(state.people) then return end
-    street.state, street.count = state.seed .. state.time .. (state.day or 0), json.encode(state.people)
+    if street.state == state.seed .. state.time .. (state.day or 0) and street.count == state.people then return end
+    street.state, street.count = state.seed .. state.time .. (state.day or 0), state.people
+    local entries = StreetList.Unpack(street.data, state.people)
     local new, keep, all = {}, {}, {}
-    for n, entry in ipairs(state.people) do
+    for n, entry in ipairs(entries) do
         local p = personOf(street, entry, state.seed, state.day)
         new[p.key], all[n] = p, p
     end
-    local rain = planRain(street, state.seed, state.people, all)
+    local rain = planRain(street, state.seed, entries, all)
     for _, p in ipairs(all) do p.rain = rain[p.key] end
     for _, p in ipairs(street.people) do
         if new[p.key] and not p.leaving then
@@ -929,7 +933,7 @@ local function sendDoublesAway(street, me)
     end
 end
 
-local open = {}
+local open, blocks = {}, {}
 
 local function runStreet(id, street)
     street.people, street.state, street.fresh = {}, nil, true
@@ -975,10 +979,15 @@ local function runStreet(id, street)
 end
 
 CreateThread(function()
+    for _, model in ipairs(NEVER) do SetPedModelIsSuppressed(model, true) end
     for _, id in ipairs(STREETS) do
         local data = lib.load('data.streets.' .. id)
         local ways = lib.load('data.streets.' .. data.ways)
         joinWays(ways)
+        local box = data.noScenarios
+        if box then
+            blocks[#blocks + 1] = AddScenarioBlockingArea(box[1].x, box[1].y, box[1].z, box[2].x, box[2].y, box[2].z, false, true, true, false)
+        end
         open[id] = { data = data, ways = ways, roofs = lib.load('data.streets.' .. data.rain), people = {} }
     end
     while true do
@@ -1001,4 +1010,5 @@ AddEventHandler('onResourceStop', function(resource)
     for _, street in pairs(open) do
         for _, p in ipairs(street.people) do remove(p) end
     end
+    for _, id in ipairs(blocks) do RemoveScenarioBlockingArea(id, false) end
 end)
