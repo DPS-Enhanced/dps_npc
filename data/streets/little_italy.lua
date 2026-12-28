@@ -49,7 +49,7 @@ return {
         -- the boss's table there, and the man who watches over it
         { model = 'g_m_y_armgoon_02',  from = 11, till = 22, seat = vec4(678.53, -739.35, 24.05, 200.0), talk = 6, side = 1 },
         { model = 'g_m_m_armlieut_01', from = 11, till = 22, seat = vec4(678.53, -741.34, 24.05, 350.0), talk = 6, side = 2 },
-        { model = 'g_m_m_armgoon_01',  from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
+        { model = 'ig_roccopelosi',    from = 11, till = 22, stand = vec4(681.70, -741.10, 24.05, 90.0), role = 'mob' },
     },
 
     -- Sunday dinner every day: the rest of the family at the same tables, and the children beside them.
@@ -212,7 +212,7 @@ return {
     },
 
     -- Picked from their photos: whole, dressed, no two alike. Left out: everybody in dps_gangwars.
-    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'ig_roccopelosi', 'u_m_m_aldinapoli',
+    crew = { 's_m_y_chef_01', 'a_m_m_business_01', 'u_m_m_vince', 'g_m_m_armboss_01', 'g_m_m_armgoon_01', 'u_m_m_aldinapoli',
         's_m_y_doorman_01', 's_m_m_highsec_01', 'u_m_y_proldriver_01', 'ig_thornton', 'ig_tomcasino', 's_m_m_highsec_02' },
     men = {
         mob = { 'u_m_y_guido_01', 'ig_brucie2', 's_m_m_movprem_01', 'ig_davenorton', 'ig_talcc', 'ig_nervousron', 'ig_ary',
