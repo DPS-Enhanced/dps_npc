@@ -10,6 +10,7 @@ local CALM <const> = 90000          -- ms after the last gun was seen before peo
 local PAUSE <const> = 5000          -- ms between two alarms from one player
 local WET <const> = { RAIN = true, THUNDER = true, RAIN_HALLOWEEN = true }
 local WEATHER <const> = 'night_natural_disasters'
+local BUSY <const> = 5             -- tables taken on the terrace from which on it counts as busy
 local UNARMED <const> = joaat('WEAPON_UNARMED') & 0xFFFFFFFF
 
 local streets = {}      -- [id] = { data =, time =, looks =, calmAt = }
@@ -93,7 +94,9 @@ local function cast(data, time, hour)
     for i = 1, #data.restaurant do order[i] = i end
     order = shuffled(order)
     for n = 1, math.min(time.restaurant or 0, #order) do
-        local alone = math.random(100) <= 20
+        -- on a busy day one table has somebody on their own and the others are full
+        local alone
+        if time.restaurant >= BUSY then alone = n == 1 else alone = math.random(100) <= 20 end
         local couple = math.random(100) <= 65
         add({ k = 'table', m = guest(alone and math.random(2) == 1 and 'women' or 'men'), i = order[n], s = 1, a = alone or nil })
         if not alone then add({ k = 'table', m = guest(couple and 'women' or 'men') or anybody(), i = order[n], s = 2 }) end
@@ -109,7 +112,7 @@ local function cast(data, time, hour)
         add({ k = 'square', m = somebody('men'), i = order[n], s = 1 })
         add({ k = 'square', m = somebody(couple and 'women' or 'men'), i = order[n], s = 2 })
     end
-    if (time.restaurant or 0) >= 7 then
+    if (time.restaurant or 0) >= BUSY then
         add({ k = 'waiting', m = somebody('men'), s = 1 })
         add({ k = 'waiting', m = somebody('women'), s = 2 })
     end
@@ -203,7 +206,7 @@ local function look(id, street)
     street.people = people
     -- the regulars put on something else every day; the day turns at four in the morning
     local day = (7 * 60 - 4 * 60 + GetGameTimer() // 2000) // 1440
-    GlobalState['street:' .. id] = { seed = street.seed, time = time.name, day = day, people = people }
+    GlobalState['street:' .. id] = { seed = street.seed, time = time.name, day = day, people = StreetList.Pack(data, people) }
     lib.print.info(('street %s: %s, %d people out'):format(id, time.name, #people))
 end
 

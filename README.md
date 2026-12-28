@@ -215,8 +215,8 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 |---|---|
 | 2 AM to 7 AM | About 10, men mostly from the mob list |
 | 7 AM to 11 AM | About 29 to 40 |
-| 11 AM to 8 PM | About 65, with a family at one long table, two kids, and the restaurant terrace busy |
-| 8 PM to 10 PM | About 57 to 67: the terrace at its fullest and the first people at the club door |
+| 11 AM to 8 PM | About 60, with a family at one long table, two kids, and the restaurant terrace busy |
+| 8 PM to 10 PM | About 58 to 62: the terrace at its fullest and the first people at the club door |
 | 10 PM to 2 AM | About 34, with a line at the club door |
 
 - The restaurant terrace has ten tables, one of them the boss's. `restaurant` in each time of day says how many are taken;
@@ -231,6 +231,10 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 - Nobody is out twice, and nobody looks like a member of the crew in `dps_gangwars`.
 - The server sends one list. Every game makes the people itself, within 62 m of the player, from
   the same seed and clock, so all players see the same person in the same place.
+- `noScenarios` in the data is the box where the game may not put its own standing people: their places belong to
+  the old map and are inside walls or under the ground now. People walking by are not touched.
+- Somebody who stands still for 3.5 seconds while walking takes another way, then goes off down the street, then fades out. Somebody who falls is
+  taken away at once and that place is not used again; the game log says where.
 - A person is made hidden, set on the floor or the seat, checked, and only then shown.
 - When a player within 130 m of the middle has a gun out, everybody within 60 m of it runs. They come back 90
   seconds after the last gun was seen. The server checks the gun and the place itself.
@@ -284,6 +288,8 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.5.3** People no longer walk into a wall: every walk starts at a point with nothing in between, and the terrace is joined to the street by its stairs. Dry places have room for a body. Not seen in game yet.
+- **0.5.2** Nobody from the old map falls through Little Italy any more, and the list of people is sent much smaller. Five fewer guests on the terrace. The game no longer makes `a_m_m_stlat_02`. Not seen in game yet.
 - **0.5.1** Five fewer guests at the restaurant on the square. Not seen in game yet.
 - **0.5.0** Rain: people on a street look for a roof, put up an umbrella or go home. New role `shelter`. Not seen in game yet.
 - **0.4.4** The restaurant on the square has guests and staff. Not seen in game yet.
