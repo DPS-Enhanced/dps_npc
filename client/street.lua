@@ -324,6 +324,7 @@ local function personOf(street, entry, seed, day)
     local p = { kind = entry.k, model = entry.m, seed = (regular and hash or hash ~ seed) & 0x7FFFFFFF }
     local kid = entry.k == 'toddler' or entry.r == 'boy'
     p.kid = kid or entry.k == 'family'
+    p.homeByDark = p.kid or entry.k == 'parent'
     if not kid then p.clothes = regular and (hash ~ (day or 0) * 7919) & 0x7FFFFFFF or p.seed end
     local function place(at, sits, talk, side)
         p.at, p.sits = at, sits
@@ -1070,6 +1071,12 @@ local function runStreet(id, street)
             street.raining = raining
         end
         alarm = alarm and vec2(alarm.x, alarm.y)
+        -- The children and their family go by the clock this player sees. The server only works out
+        -- the hour, and is wrong when a script or an admin has set another time.
+        local hour = GetClockHours()
+        if hour < 7 or hour >= 20 then
+            for _, p in ipairs(street.people) do if p.homeByDark then p.leaving = true end end
+        end
         if #(me - street.data.centre) < 130.0 and IsPedArmed(ped, 4) and GetGameTimer() - called > 6000 then
             called = GetGameTimer()
             TriggerServerEvent('dps_npc:streetAlarm', id)
