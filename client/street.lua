@@ -12,6 +12,10 @@ local POP <const> = 22.0                        -- metres: nobody appears or goe
 local PATIENCE <const> = 20000                  -- ms after which it happens anyway, softly
 local SCARED <const> = 60.0                     -- metres from a gun
 local SIT_BACK <const> = 0.09                   -- metres the animation sits further forward than the seat
+local SHELTER <const> = 75.0                    -- metres on foot: a roof further away is not looked for
+local HURRY <const> = 2.0                       -- pace in the rain
+local START <const>, STOP <const> = { 10000, 32000 }, { 15000, 70000 }  -- ms after the change: when each of them moves
+local BROLLY <const>, HOLD <const> = `p_amb_brolly_01`, 'amb@world_human_drinking@coffee@male@base'
 local WORLD <const>, THINGS <const> = 1, 16
 
 -- People who live on the street do not live on this one.
@@ -75,12 +79,21 @@ local function show(ped)
     end)
 end
 
+local function fold(p)
+    if not p.brolly then return end
+    if DoesEntityExist(p.brolly) then DeleteEntity(p.brolly) end
+    p.brolly = nil
+    if p.ped and DoesEntityExist(p.ped) then StopAnimTask(p.ped, HOLD, 'base', 2.0) end
+end
+
 local function remove(p)
+    fold(p)
     if p.ped then
         Life.Rest(p.ped)
         if DoesEntityExist(p.ped) then DeleteEntity(p.ped) end
     end
     p.ped, p.shown, p.running, p.wants = nil, false, nil, nil
+    p.trip, p.wet, p.seated, p.here = nil, nil, nil, nil
 end
 
 -- The seat, felt from its front edge back to the backrest: how far ahead of the middle the hips go,
@@ -101,6 +114,16 @@ local function feelSeat(x, y, floor, ahead)
     if front then return math.max(back + 0.2, front - 0.45), z end
 end
 
+-- Where the body goes on a seat. `sure`: do not wait for a chair that has not loaded.
+local function onSeat(at, floor, sure)
+    local h = math.rad(at.w)
+    local ahead = vec2(-math.sin(h), math.cos(h))
+    local out, seat = feelSeat(at.x, at.y, floor, ahead)
+    if not out and not sure then return end
+    out, seat = out or 0.05, seat or floor + 0.45
+    return vec3(at.x + ahead.x * (out - SIT_BACK), at.y + ahead.y * (out - SIT_BACK), seat)
+end
+
 -- ============================================
 -- The ways: the shortest walk between two points
 -- ============================================
@@ -114,7 +137,7 @@ local function joinWays(ways)
         ways.next[a][#ways.next[a] + 1] = { b, long }
         ways.next[b][#ways.next[b] + 1] = { a, long }
     end
-    ways.known = {}
+    ways.known, ways.walks = {}, {}
     -- which points can be reached from each other: a terrace of its own is another part
     ways.part = {}
     for i = 1, #ways.points do
@@ -312,12 +335,108 @@ local function personOf(street, entry, seed, day)
 end
 
 -- ============================================
+-- Rain: who goes where. Worked out from the server's list, so it is the same in every game.
+-- ============================================
+local function nearestPoint(ways, at)
+    local best, near = 1, math.huge
+    for i, q in ipairs(ways.points) do
+        local far = #(vec3(q[1], q[2], q[3]) - at)
+        if far < near then best, near = i, far end
+    end
+    return best
+end
+
+-- How far every point within reach of a roof is on foot. Worked out once for each point, one a frame.
+local function walksFrom(ways, from)
+    local known = ways.walks[from]
+    if known then return known end
+    local far, queue, n = { [from] = 0.0 }, { from }, 1
+    while queue[n] do
+        local at = queue[n]
+        for _, link in ipairs(ways.next[at]) do
+            local long = far[at] + link[2]
+            if long < SHELTER and long < (far[link[1]] or math.huge) then
+                far[link[1]] = long
+                queue[#queue + 1] = link[1]
+            end
+        end
+        n = n + 1
+    end
+    ways.walks[from] = far
+    Wait(0)
+    return far
+end
+
+-- The nearest free roof on foot. nil when there is none.
+local function roofFor(street, at, used)
+    local walks = walksFrom(street.ways, nearestPoint(street.ways, at))
+    local best, near = nil, SHELTER
+    for i, roof in ipairs(street.roofs) do
+        local far = walks[roof.point]
+        far = far and math.max(far, #(roof.at.xy - at.xy))
+        if far and not used[i] and far < near then best, near = i, far end
+    end
+    if best then used[best] = true end
+    return best
+end
+
+-- The regulars keep a roof of their own, whether they are out or not: then nobody else has to move
+-- when one of them comes or goes.
+local function roofsOfRegulars(street)
+    local used, own = {}, {}
+    for i, r in ipairs(street.data.regulars) do
+        if r.role ~= 'guard' and not r.inside then
+            local at = r.seat or r.bench or r.stand or street.data.rounds[r.round].hub or street.data.places[1].at
+            own[i] = roofFor(street, at.xyz, used)
+        end
+    end
+    return used, own
+end
+
+---What each of them does in the rain: { stay } , { brolly }, { roof = a place } or { leave }.
+local function planRain(street, seed, entries, people)
+    if not street.roofUsed then street.roofUsed, street.roofOwn = roofsOfRegulars(street) end
+    local used, plan = {}, {}
+    for i in pairs(street.roofUsed) do used[i] = true end
+    for n, entry in ipairs(entries) do
+        local p, does = people[n], nil
+        local family = entry.k == 'family' or entry.k == 'parent' or entry.k == 'toddler' or entry.r == 'boy'
+        if family then
+            does = { leave = true, seed = seed }        -- together
+        elseif entry.k == 'regular' or entry.k == 'round' then
+            local r, own = street.data.regulars[entry.i], street.roofOwn[entry.i]
+            if r.role == 'guard' or r.inside then does = { stay = true }
+            else does = own and { roof = street.roofs[own] } or { leave = true } end
+        elseif entry.k == 'curb' or entry.k == 'walker' and Life.Dice(p.seed, 41)(100) <= 45 then
+            does = { brolly = true }
+        else
+            local i = roofFor(street, (p.at or p.stops[1].at).xyz, used)
+            does = i and { roof = street.roofs[i] } or { leave = true }
+        end
+        local roll = Life.Dice(does.seed or p.seed, 43)
+        does.start, does.stop = roll(START[1], START[2]), roll(STOP[1], STOP[2])
+        plan[p.key] = does
+    end
+    return plan
+end
+
+-- Is this person in their rain mode at this moment?
+local function isWet(street, p)
+    if not p.rain or p.rain.stay or not street.turned then return false end
+    local since = GetGameTimer() - street.turned
+    if street.raining then return since > p.rain.start end
+    return since < p.rain.stop
+end
+
+-- ============================================
 -- One person
 -- ============================================
-local function make(street, p, clock)
-    local at, leg, part = p.at, 1, nil
+local function make(street, p, clock, wet)
+    local roof = wet and p.rain.roof
+    local at, leg, part = roof and roof.at or p.at, 1, nil
+    local sits = p.sits and not roof
     local heading, x, y, known
-    if p.stops then
+    if p.stops and not roof then
         local into
         part, into = partAt(street, p, clock)
         at = part.place.at
@@ -334,18 +453,15 @@ local function make(street, p, clock)
     local floor = p.inside and floorInside(x, y, known) or not p.inside and floorAt(x, y, known)
     if not floor then return end
     local z = floor + 1.0
-    if p.sits then
-        local h = math.rad(heading)
-        local ahead = vec2(-math.sin(h), math.cos(h))
-        local out, seat = feelSeat(x, y, floor, ahead)
+    if sits then
         -- chairs load after the walls: wait for them, unless you are right there
-        if not out and #(GetEntityCoords(PlayerPedId()) - at.xyz) > 15.0 then return end
-        out, seat = out or 0.05, seat or floor + 0.45
-        x, y, z = x + ahead.x * (out - SIT_BACK), y + ahead.y * (out - SIT_BACK), seat
+        local seat = onSeat(at, floor, #(GetEntityCoords(PlayerPedId()) - at.xyz) <= 15.0)
+        if not seat then return end
+        x, y, z = seat.x, seat.y, seat.z
     end
     local hash = lib.requestModel(p.model, 3000)
     if not hash then return end
-    local ped = CreatePed(4, hash, x, y, p.sits and z or floor, heading, false, false)
+    local ped = CreatePed(4, hash, x, y, sits and z or floor, heading, false, false)
     SetModelAsNoLongerNeeded(hash)
     if not DoesEntityExist(ped) then return end
     SetEntityVisible(ped, false, false)     -- until they sit or stand as they should
@@ -355,7 +471,7 @@ local function make(street, p, clock)
     SetEntityInvincible(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
     SetPedDropsWeaponsWhenDead(ped, false)
-    if p.sits then
+    if sits then
         SetEntityCollision(ped, false, false)
         FreezeEntityPosition(ped, true)     -- held on the seat; the body itself moves
     end
@@ -365,7 +481,40 @@ local function make(street, p, clock)
     p.part, p.leg, p.told, p.turned = part, leg, nil, nil
     p.there = not (part and part.points)
     p.points = part and part.points
-    if not p.stops then Life.Live(ped, { role = p.role, seed = p.talk or p.seed, side = p.side }) end
+    p.wet, p.seated, p.here = wet, sits, roof and tostring(roof) or p.spot
+    if roof then
+        p.there, p.points = true, nil
+        Life.Live(ped, { role = 'shelter', seed = p.seed })
+    elseif not p.stops and not (wet and p.rain.brolly) then
+        Life.Live(ped, { role = p.role, seed = p.talk or p.seed, side = p.side })
+    end
+end
+
+-- An umbrella, held up with one arm whatever the legs do. Called again and again.
+local function holdBrolly(p)
+    local ped = p.ped
+    RequestAnimDict(HOLD)
+    if not HasModelLoaded(BROLLY) then return RequestModel(BROLLY) end
+    if not HasAnimDictLoaded(HOLD) then return end
+    if not IsEntityPlayingAnim(ped, HOLD, 'base', 3) then
+        TaskPlayAnim(ped, HOLD, 'base', 4.0, -4.0, -1, 49, 0.0, false, false, false)
+    end
+    if not p.brolly then
+        local at = GetEntityCoords(ped)
+        local obj = CreateObjectNoOffset(BROLLY, at.x, at.y, at.z, false, false, false)
+        if obj == 0 then return end
+        SetEntityCollision(obj, false, false)
+        AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, 57005), 0.15, 0.005, 0.0, 87.0, -20.0, 180.0, true, true, false, true, 1, true)
+        p.brolly = obj
+    end
+    -- now and then a look up, or along the road
+    local turn = (GetNetworkTimeAccurate() + p.seed % 6000) // 6000
+    if p.glance ~= turn then
+        p.glance = turn
+        local roll = Life.Dice(p.seed, turn)
+        local h, at = math.rad(GetEntityHeading(ped) + roll(-70, 70)), GetEntityCoords(ped)
+        TaskLookAtCoord(ped, at.x - math.sin(h) * 10.0, at.y + math.cos(h) * 10.0, at.z + roll(0, 4), 2200, 2048, 3)
+    end
 end
 
 -- Keeps a walker on their round.
@@ -377,8 +526,10 @@ local function walkOn(street, p, clock)
         p.part = part
         if part.points then
             p.points, p.leg, p.told, p.turned, p.there = part.points, 1, nil, nil, false
-            Life.Rest(ped, true)
-            ClearPedTasks(ped)
+            if not p.wet then
+                Life.Rest(ped, true)
+                ClearPedTasks(ped)
+            end
         end
     end
     local goal = part.place.at
@@ -406,11 +557,163 @@ local function walkOn(street, p, clock)
     if p.told == 'done' then return end
     if not p.turned then
         p.turned = now
-        ClearPedTasks(ped)
+        if not p.wet then ClearPedTasks(ped) end
         TaskAchieveHeading(ped, goal.w, 1200)
     elseif now - p.turned > 1200 then
         p.told = 'done'
-        Life.Live(ped, { role = part.role, seed = p.seed })
+        if not p.wet then Life.Live(ped, { role = part.role, seed = p.seed }) end
+    end
+end
+
+-- Up from the seat, with nothing around the table in the way.
+local function passThings(ped, at)
+    for _, thing in ipairs(GetGamePool('CObject')) do
+        if #(GetEntityCoords(thing) - at) < 3.0 then SetEntityNoCollisionEntity(ped, thing, false) end
+    end
+end
+
+local function standUp(p)
+    local ped = p.ped
+    if not p.seated then return ClearPedTasks(ped) end
+    local at = GetEntityCoords(ped)
+    p.seated = false
+    passThings(ped, at)
+    ClearPedTasksImmediately(ped)
+    SetEntityCoordsNoOffset(ped, at.x, at.y, p.floor + 1.0, false, false, false)
+    FreezeEntityPosition(ped, false)
+    SetEntityCollision(ped, true, true)
+end
+
+local function sitDown(p)
+    local ped, at = p.ped, p.at
+    local floor = floorAt(at.x, at.y, at.z) or at.z
+    local seat = onSeat(at, floor, true)
+    p.floor, p.seated = floor, true
+    ClearPedTasks(ped)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetEntityCollision(ped, false, false)
+    FreezeEntityPosition(ped, true)
+    SetEntityCoordsNoOffset(ped, seat.x, seat.y, seat.z, false, false, false)
+    SetEntityHeading(ped, at.w)
+end
+
+-- A walk that is not on their round: to a roof, away, or back.
+local function setOff(street, p, goal, point, pace)
+    local ways, points = street.ways, {}
+    local from = nearestPoint(ways, GetEntityCoords(p.ped) - vec3(0.0, 0.0, 1.0))
+    for i, q in ipairs(wayBetween(ways, from, point)) do points[i] = q end
+    if goal then points[#points + 1] = goal.xyz end
+    p.trip = { points = points, leg = 1, goal = goal, pace = pace, since = GetGameTimer() }
+end
+
+-- Returns true once they are there and have turned round.
+local function goOn(p)
+    local trip, ped, now = p.trip, p.ped, GetGameTimer()
+    local at, goal = GetEntityCoords(ped), trip.goal
+    if trip.turn then return now - trip.turn > 900 end
+    while trip.leg < #trip.points and #(at.xy - trip.points[trip.leg].xy) < 1.0 do trip.leg, trip.told = trip.leg + 1, nil end
+    local to, last = trip.points[trip.leg], trip.leg >= #trip.points
+    local left = #(at.xy - to.xy)
+    if last and goal and left < 4.0 and not trip.passed then
+        trip.passed = true
+        passThings(ped, goal.xyz)
+    end
+    if last and left < 1.6 then trip.close = trip.close or now end
+    if last and (left < (goal and 0.45 or 1.0) or trip.close and now - trip.close > 5000) then
+        if not goal then return true end
+        trip.turn = now
+        ClearPedTasks(ped)
+        TaskAchieveHeading(ped, goal.w, 900)
+    elseif goal and now - trip.since > 60000 and not IsEntityOnScreen(ped) then
+        -- held up for long: put right when nobody can see it
+        local floor = floorAt(goal.x, goal.y, goal.z)
+        if floor then
+            SetEntityCoordsNoOffset(ped, goal.x, goal.y, floor + 1.0, false, false, false)
+            SetEntityHeading(ped, goal.w)
+            return true
+        end
+    elseif not trip.told or now - trip.told > 5000 then
+        trip.told = now
+        TaskGoStraightToCoord(ped, to.x, to.y, to.z + 1.0, trip.pace, 20000, last and goal and goal.w or 40000.0, 0.1)
+    end
+    return false
+end
+
+-- Of a few places, the one that is furthest from there; not the same one for everybody.
+local function farFrom(ways, from, away, roll)
+    local to, best, same = from, -1.0, {}
+    for i, part in ipairs(ways.part) do if part == ways.part[from] then same[#same + 1] = i end end
+    for _ = 1, 6 do
+        local n = same[roll(#same)]
+        local far = #(vec2(ways.points[n][1], ways.points[n][2]) - away)
+        if far > best then to, best = n, far end
+    end
+    return to
+end
+
+-- Where they belong when it is dry, at this moment.
+local function homeOf(street, p, clock)
+    if not p.stops then return p.at end
+    local part = partAt(street, p, clock)
+    return part.points and part.start or part.place.at, part
+end
+
+local function toRain(street, p)
+    local ped, rain = p.ped, p.rain
+    p.wet = true
+    if rain.brolly then
+        Life.Rest(ped)      -- the hand is needed for the umbrella
+        if not p.stops or p.there then ClearPedTasks(ped) end
+        return
+    end
+    Life.Rest(ped, true)
+    standUp(p)
+    SetBlockingOfNonTemporaryEvents(ped, false)
+    if rain.roof then
+        p.here = tostring(rain.roof)
+        setOff(street, p, rain.roof.at, rain.roof.point, HURRY)
+    else
+        local at = GetEntityCoords(ped)
+        local away = farFrom(street.ways, nearestPoint(street.ways, at - vec3(0.0, 0.0, 1.0)), at.xy, Life.Dice(rain.seed or p.seed, 47))
+        setOff(street, p, nil, away, HURRY)
+    end
+end
+
+local function toDry(street, p, clock)
+    local ped = p.ped
+    p.wet = false
+    if p.rain.brolly then
+        fold(p)
+        if p.stops then
+            if p.there then p.told, p.turned = nil, nil end
+        else
+            Life.Live(ped, { role = p.role, seed = p.seed })
+        end
+        return
+    end
+    if not p.rain.roof then return end      -- on the way out: let them go
+    Life.Rest(ped, true)
+    ClearPedTasks(ped)
+    p.here = p.spot
+    local home = homeOf(street, p, clock)
+    setOff(street, p, home, nearestPoint(street.ways, home.xyz), 1.0)
+end
+
+-- There: what now?
+local function arrive(street, p, clock)
+    local ped, goal = p.ped, p.trip.goal
+    p.trip = nil
+    if p.wet then
+        ClearPedTasks(ped)
+        Life.Live(ped, { role = 'shelter', seed = p.seed })
+    elseif p.stops then
+        local home, part = homeOf(street, p, clock)
+        if home ~= goal then return setOff(street, p, home, nearestPoint(street.ways, home.xyz), 1.0) end
+        p.part, p.points, p.leg, p.told, p.turned, p.there = part, part.points, 1, nil, nil, not part.points
+    else
+        if p.sits then sitDown(p) else ClearPedTasks(ped) end
+        p.told = nil
+        Life.Live(ped, { role = p.role, seed = p.talk or p.seed, side = p.side })
     end
 end
 
@@ -419,30 +722,11 @@ local function runFrom(street, p, alarm)
     local ped, ways = p.ped, street.ways
     local at = GetEntityCoords(ped)
     Life.Rest(ped)
-    if p.sits then
-        for _, thing in ipairs(GetGamePool('CObject')) do
-            if #(GetEntityCoords(thing) - at) < 3.0 then SetEntityNoCollisionEntity(ped, thing, false) end
-        end
-        ClearPedTasksImmediately(ped)
-        SetEntityCoordsNoOffset(ped, at.x, at.y, p.floor + 1.0, false, false, false)
-        FreezeEntityPosition(ped, false)
-        SetEntityCollision(ped, true, true)
-    else
-        ClearPedTasks(ped)
-    end
-    local from, near = 1, math.huge
-    for i, q in ipairs(ways.points) do
-        local far = #(vec3(q[1], q[2], q[3] + 1.0) - at)
-        if far < near then from, near = i, far end
-    end
-    -- of a few places, the one that gets furthest from the gun; not the same one for everybody
-    local roll, to, best, same = Life.Dice(p.seed, 31), from, -1.0, {}
-    for i, part in ipairs(ways.part) do if part == ways.part[from] then same[#same + 1] = i end end
-    for _ = 1, 6 do
-        local n = same[roll(#same)]
-        local far = #(vec2(ways.points[n][1], ways.points[n][2]) - alarm)
-        if far > best then to, best = n, far end
-    end
+    fold(p)
+    p.trip = nil
+    standUp(p)
+    local from = nearestPoint(ways, at - vec3(0.0, 0.0, 1.0))
+    local to = farFrom(ways, from, alarm, Life.Dice(p.seed, 31))
     p.running = { points = wayBetween(ways, from, to), leg = 1, since = GetGameTimer() }
 end
 
@@ -481,18 +765,38 @@ local function lookAt(p, me)
     end
 end
 
+-- Fades out, for somebody who has nowhere left to go but is still in sight.
+local function vanish(p)
+    if p.fading then return end
+    p.fading = true
+    local ped = p.ped
+    CreateThread(function()
+        for alpha = 204, 0, -51 do
+            if not DoesEntityExist(ped) then break end
+            SetEntityAlpha(ped, alpha, false)
+            Wait(70)
+        end
+        p.fading = nil
+        if p.ped == ped then remove(p) end
+    end)
+end
+
 -- Returns true when somebody was made: one at a time, so it never costs a frame.
 local function tend(street, p, me, clock, alarm, taken)
     if not p.ped then
-        if p.leaving or p.spot and taken[p.spot] then return false end
-        local spot = p.at and p.at.xyz
+        local wet = isWet(street, p)
+        if wet and p.rain.leave then return false end
+        local roof = wet and p.rain.roof
+        local here = roof and tostring(roof) or p.spot
+        if p.leaving or here and taken[here] then return false end
+        local spot = roof and roof.at.xyz or p.at and p.at.xyz
         if not spot then
             local part, into = partAt(street, p, clock)
             spot = part.points and along(part, into) or part.place.at.xyz
         end
         if #(me - spot) > IN or alarm and #(spot.xy - alarm) < SCARED + 10.0 then return false end
         if not street.fresh and not unseen(p, me, spot) then return false end
-        make(street, p, clock)
+        make(street, p, clock, wet)
         return p.ped ~= nil
     end
     local ped = p.ped
@@ -505,18 +809,21 @@ local function tend(street, p, me, clock, alarm, taken)
     if far > OUT then
         remove(p)
     elseif not p.shown then
-        if p.sits then
+        local brolly = p.wet and p.rain.brolly
+        if brolly then holdBrolly(p) end
+        if p.seated then
             p.shown = Life.IsLiving(ped)
         else
             local low = at.z - p.floor
             if low > 0.85 and low < 1.2 and not IsEntityInAir(ped) then
-                if p.stops then walkOn(street, p, clock) end
-                p.shown = not p.there or Life.IsLiving(ped)
+                if p.stops and not (p.wet and p.rain.roof) then walkOn(street, p, clock) end
+                if brolly then p.shown = p.brolly ~= nil
+                else p.shown = not p.there or Life.IsLiving(ped) end
             end
         end
         if p.shown then
             p.wants = nil
-            if not p.sits then SetBlockingOfNonTemporaryEvents(ped, false) end
+            if not p.seated then SetBlockingOfNonTemporaryEvents(ped, false) end
             show(ped)
         elseif GetGameTimer() - p.made > 8000 then
             lib.print.info(('street: %s (%s) did not stand or sit at %.1f, %.1f, %.2f m above the floor'):format(p.model, p.kind, at.x, at.y, at.z - p.floor))
@@ -532,21 +839,47 @@ local function tend(street, p, me, clock, alarm, taken)
     elseif IsPedFleeing(ped) then
         Life.Rest(ped)
         if not IsEntityOnScreen(ped) or far > 50.0 then remove(p) end
+    elseif isWet(street, p) ~= (p.wet or false) and not (p.trip and not p.trip.goal) then
+        if p.wet then toDry(street, p, clock) else toRain(street, p) end
+    elseif p.trip then
+        if not p.trip.goal then
+            -- on the way out of the rain
+            if goOn(p) then p.wants = p.wants or GetGameTimer() end
+            local gone = far > 25.0 or GetGameTimer() - p.trip.since > 8000
+            if far > 50.0 or gone and not IsEntityOnScreen(ped) then remove(p)
+            elseif p.wants and GetGameTimer() - p.wants > 4000 then vanish(p) end
+        elseif goOn(p) then
+            arrive(street, p, clock)
+        end
+    elseif p.wet and p.rain.roof then
+        -- pushed out from under the roof: back
+        if #(at.xy - p.rain.roof.at.xy) > 0.9 and not IsPedRagdoll(ped) then
+            Life.Rest(ped, true)
+            setOff(street, p, p.rain.roof.at, p.rain.roof.point, 1.0)
+        end
+        lookAt(p, me)
     else
+        if street.raining and p.rain and not p.wet and not p.rain.stay and GetGameTimer() - (p.sky or -60000) > 60000 then
+            -- the first drops: a look up before they move
+            p.sky = GetGameTimer()
+            local ahead = GetOffsetFromEntityInWorldCoords(ped, 0.0, 6.0, 6.0)
+            TaskLookAtCoord(ped, ahead.x, ahead.y, ahead.z, 3500, 2048, 3)
+        end
+        if p.wet then holdBrolly(p) end
         if p.stops then
             walkOn(street, p, clock)
         elseif not p.sits and #(at.xy - p.at.xy) > 0.8 and not IsPedRagdoll(ped) then
             -- pushed off their place: walk back
             if not p.told or GetGameTimer() - p.told > 6000 then
                 p.told = GetGameTimer()
-                Life.Rest(ped, true)
+                if not p.wet then Life.Rest(ped, true) end
                 TaskGoStraightToCoord(ped, p.at.x, p.at.y, p.at.z + 1.0, 1.0, 6000, p.at.w, 0.2)
             end
         elseif p.told and not p.sits then
             p.told = nil
             ClearPedTasks(ped)
             SetEntityHeading(ped, p.at.w)
-            Life.Live(ped, { role = p.role, seed = p.talk or p.seed, side = p.side })
+            if not p.wet then Life.Live(ped, { role = p.role, seed = p.talk or p.seed, side = p.side }) end
         end
         lookAt(p, me)
     end
@@ -559,13 +892,16 @@ end
 local function readList(street, state)
     if street.state == state.seed .. state.time .. (state.day or 0) and street.count == json.encode(state.people) then return end
     street.state, street.count = state.seed .. state.time .. (state.day or 0), json.encode(state.people)
-    local new, keep = {}, {}
-    for _, entry in ipairs(state.people) do
+    local new, keep, all = {}, {}, {}
+    for n, entry in ipairs(state.people) do
         local p = personOf(street, entry, state.seed, state.day)
-        new[p.key] = p
+        new[p.key], all[n] = p, p
     end
+    local rain = planRain(street, state.seed, state.people, all)
+    for _, p in ipairs(all) do p.rain = rain[p.key] end
     for _, p in ipairs(street.people) do
         if new[p.key] and not p.leaving then
+            p.rain = rain[p.key]
             keep[#keep + 1], new[p.key] = p, nil
         elseif p.ped then
             p.leaving = true
@@ -597,19 +933,27 @@ local open = {}
 
 local function runStreet(id, street)
     street.people, street.state, street.fresh = {}, nil, true
+    street.raining, street.turned = nil, nil
     local since, tick, called = GetGameTimer(), 0, 0
     while #(GetEntityCoords(PlayerPedId()) - street.data.centre) < street.data.reach do
         local ped = PlayerPedId()
         local me, clock = GetEntityCoords(ped), GetNetworkTimeAccurate()
         local state, alarm = GlobalState['street:' .. id], GlobalState['streetAlarm:' .. id]
         if state and tick % 7 == 0 then readList(street, state) end
+        local raining = GlobalState.streetRain == true
+        if raining ~= street.raining then
+            -- somebody who only comes now finds them under the roofs already
+            if street.raining ~= nil then street.turned = GetGameTimer()
+            elseif raining then street.turned = GetGameTimer() - START[2] - 1 end
+            street.raining = raining
+        end
         alarm = alarm and vec2(alarm.x, alarm.y)
         if #(me - street.data.centre) < 130.0 and IsPedArmed(ped, 4) and GetGameTimer() - called > 6000 then
             called = GetGameTimer()
             TriggerServerEvent('dps_npc:streetAlarm', id)
         end
         local taken = {}
-        for _, p in ipairs(street.people) do if p.ped and p.spot then taken[p.spot] = true end end
+        for _, p in ipairs(street.people) do if p.ped and p.here then taken[p.here] = true end end
         local made = 0
         for i = #street.people, 1, -1 do
             local p = street.people[i]
@@ -626,6 +970,8 @@ local function runStreet(id, street)
     end
     for _, p in ipairs(street.people) do remove(p) end
     street.people = {}
+    RemoveAnimDict(HOLD)
+    SetModelAsNoLongerNeeded(BROLLY)
 end
 
 CreateThread(function()
@@ -633,7 +979,7 @@ CreateThread(function()
         local data = lib.load('data.streets.' .. id)
         local ways = lib.load('data.streets.' .. data.ways)
         joinWays(ways)
-        open[id] = { data = data, ways = ways, people = {} }
+        open[id] = { data = data, ways = ways, roofs = lib.load('data.streets.' .. data.rain), people = {} }
     end
     while true do
         local me = GetEntityCoords(PlayerPedId())

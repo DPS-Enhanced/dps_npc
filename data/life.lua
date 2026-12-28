@@ -92,6 +92,7 @@ local moves = {
     type     = { both = { 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 8700 } },
     write    = { both = { 'missheistdockssetup1clipboard@idle_a', 'idle_a', 5800 }, prop = 'pad' },
     board    = { turn = 0, down = -5.0, ms = 5000 },
+    sky      = { turn = 15, down = -7.0, ms = 3500 },
     papers   = { both = { 'missheistdockssetup1clipboard@idle_a', 'idle_c', 12100 }, prop = 'pad' },
     text     = { hold = 'text', from = 7000, to = 18000 },
     call     = { hold = 'call', from = 10000, to = 24000 },
@@ -150,6 +151,9 @@ local roles = {
     diner = { talk = true, m = { 'm_seat' }, f = { 'f_seat' } },
     waiter = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 800, 2500 }, does = {
         { 'write', 5 }, { 'idle', 2 }, { { 'left', 'right' }, 2 }, { 'down', 1 } } },
+    -- under a roof while it rains
+    shelter = { m = { 'm_crossed', 'm_shift', 'm_loose', 'm_restless' }, f = { 'f_crossed', 'f_hold', 'f_restless' }, rest = { 1800, 6000 }, does = {
+        { 'sky', 5 }, { 'idle', 5 }, { 'text', 3 }, { { 'watch', 'sky' }, 2 }, { { 'left', 'right' }, 2 }, { 'hands', 2 }, { 'call', 1 }, { 'hair', 2 }, { 'around', 1 }, { 'sneeze', 1 } } },
     -- behind the counter of a food truck
     vendor = { m = { 'm_easy', 'm_quiet' }, f = { 'f_easy', 'f_quiet' }, rest = { 1200, 4500 }, does = {
         { 'down', 4 }, { { 'down', 'write' }, 3 }, { 'idle', 3 }, { { 'left', 'right' }, 3 }, { 'hands', 2 }, { 'forehead', 1 }, { 'nose', 1 } } },

@@ -233,6 +233,11 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 - A person is made hidden, set on the floor or the seat, checked, and only then shown.
 - When a player within 130 m of the middle has a gun out, everybody within 60 m of it runs. They come back 90
   seconds after the last gun was seen. The server checks the gun and the place itself.
+- Rain: in `RAIN` and `THUNDER` everybody looks up, and 10 to 32 seconds later hurries to the nearest roof, at most
+  75 m on foot. `little_italy_rain.lua` holds 85 measured places. Whoever finds none goes home, the family always. Nearly half
+  of the walkers and the women at the curb put up an umbrella. Guards and the food truck stay. When it is dry again
+  they walk back to their table or corner. The server reads the weather from `night_natural_disasters`; without it
+  there is no rain for the street. To try it: `/weather RAIN`.
 - The two kids are only there by day, one beside a parent and one playing next to the family's table.
 - The models include add-on and replaced peds of the DPS server. Change the lists for another server.
 
@@ -278,6 +283,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.5.0** Rain: people on a street look for a roof, put up an umbrella or go home. New role `shelter`. Not seen in game yet.
 - **0.4.4** The restaurant on the square has guests and staff. Not seen in game yet.
 - **0.4.3** A vendor in the food truck. New role `vendor`. Not seen in game yet.
 - **0.4.2** The restaurant terrace has a boss at his own table, staff and guests of its own; clothes change. Not seen in game yet.

@@ -7,6 +7,7 @@ return {
     centre = vec3(726.0, -745.0, 26.5),
     reach = 230.0,          -- metres: nobody that close means everybody can change
     ways = 'little_italy_ways',
+    rain = 'little_italy_rain',     -- the places under a roof
 
     -- The first one whose hour has come counts. seats: pairs at the tables. groups: talking on their
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
