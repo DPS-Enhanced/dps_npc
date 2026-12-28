@@ -16,6 +16,7 @@ local SHELTER <const> = 75.0                    -- metres on foot: a roof furthe
 local HURRY <const> = 2.0                       -- pace in the rain
 local START <const>, STOP <const> = { 10000, 32000 }, { 15000, 70000 }  -- ms after the change: when each of them moves
 local BROLLY <const>, HOLD <const> = `p_amb_brolly_01`, 'amb@world_human_drinking@coffee@male@base'
+local STUCK <const> = 3500                      -- ms on one spot while walking: another way is taken
 local WORLD <const>, THINGS <const> = 1, 16
 
 -- People who live on the street do not live on this one.
@@ -97,6 +98,7 @@ local function remove(p)
     end
     p.ped, p.shown, p.running, p.wants = nil, false, nil, nil
     p.trip, p.wet, p.seated, p.here = nil, nil, nil, nil
+    p.moved, p.stuck = nil, nil
 end
 
 -- The seat, felt from its front edge back to the backrest: how far ahead of the middle the hips go,
@@ -341,6 +343,8 @@ end
 -- Rain: who goes where. Worked out from the server's list, so it is the same in every game.
 -- ============================================
 local function nearestPoint(ways, at)
+    local own = ways.near and ways.near[('%.1f %.1f'):format(at.x, at.y)]
+    if own then return own end
     local best, near = 1, math.huge
     for i, q in ipairs(ways.points) do
         local far = #(vec3(q[1], q[2], q[3]) - at)
@@ -600,13 +604,49 @@ local function sitDown(p)
     SetEntityHeading(ped, at.w)
 end
 
+-- The nearest point they can walk to in a straight line: a nearer one behind a wall is no use.
+local function openPoint(ways, at)
+    local list = {}
+    for i, q in ipairs(ways.points) do
+        local far = #(vec3(q[1], q[2], q[3] + 1.0) - at)
+        if far < 16.0 then list[#list + 1] = { far, i } end
+    end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    for n = 1, math.min(#list, 14) do
+        local q = ways.points[list[n][2]]
+        local side = vec2(q[2] - at.y, at.x - q[1])
+        side = side / math.max(#side, 0.01) * 0.25
+        if not probe(at.x + side.x, at.y + side.y, at.z - 0.2, q[1] + side.x, q[2] + side.y, q[3] + 0.8)
+            and not probe(at.x - side.x, at.y - side.y, at.z - 0.2, q[1] - side.x, q[2] - side.y, q[3] + 0.8) then return list[n][2] end
+    end
+end
+
+-- Where a walk starts: from a roof the measured point, else what is open from here.
+local function startPoint(street, p)
+    local at, roof = GetEntityCoords(p.ped), p.rain and p.rain.roof
+    if roof and #(at.xy - roof.at.xy) < 1.0 then return roof.point end
+    if p.at and #(at.xy - p.at.xy) < 1.2 then return nearestPoint(street.ways, p.at.xyz) end
+    return openPoint(street.ways, at) or nearestPoint(street.ways, at - vec3(0.0, 0.0, 1.0))
+end
+
+-- Has somebody who should be walking stood in one place for this long? Then something is in the way.
+local function isStuck(p, at)
+    local now = GetGameTimer()
+    if not p.moved or #(at.xy - p.moved.at) > 0.6 then p.moved = { at = at.xy, since = now } end
+    if now - p.moved.since < STUCK then return false end
+    p.moved = nil
+    p.stuck = (p.stuck or 0) + 1
+    return true
+end
+
 -- A walk that is not on their round: to a roof, away, or back.
 local function setOff(street, p, goal, point, pace)
     local ways, points = street.ways, {}
-    local from = nearestPoint(ways, GetEntityCoords(p.ped) - vec3(0.0, 0.0, 1.0))
+    local from = startPoint(street, p)
+    p.moved = nil
     for i, q in ipairs(wayBetween(ways, from, point)) do points[i] = q end
     if goal then points[#points + 1] = goal.xyz end
-    p.trip = { points = points, leg = 1, goal = goal, pace = pace, since = GetGameTimer() }
+    p.trip = { points = points, leg = 1, goal = goal, point = point, pace = pace, since = GetGameTimer() }
 end
 
 -- Returns true once they are there and have turned round.
@@ -677,7 +717,7 @@ local function toRain(street, p)
         setOff(street, p, rain.roof.at, rain.roof.point, HURRY)
     else
         local at = GetEntityCoords(ped)
-        local away = farFrom(street.ways, nearestPoint(street.ways, at - vec3(0.0, 0.0, 1.0)), at.xy, Life.Dice(rain.seed or p.seed, 47))
+        local away = farFrom(street.ways, startPoint(street, p), at.xy, Life.Dice(rain.seed or p.seed, 47))
         setOff(street, p, nil, away, HURRY)
     end
 end
@@ -705,7 +745,7 @@ end
 -- There: what now?
 local function arrive(street, p, clock)
     local ped, goal = p.ped, p.trip.goal
-    p.trip = nil
+    p.trip, p.stuck = nil, nil
     if p.wet then
         ClearPedTasks(ped)
         Life.Live(ped, { role = 'shelter', seed = p.seed })
@@ -727,15 +767,23 @@ local function runFrom(street, p, alarm)
     Life.Rest(ped)
     fold(p)
     p.trip = nil
+    local from = startPoint(street, p)
     standUp(p)
-    local from = nearestPoint(ways, at - vec3(0.0, 0.0, 1.0))
+    p.moved = nil
     local to = farFrom(ways, from, alarm, Life.Dice(p.seed, 31))
     p.running = { points = wayBetween(ways, from, to), leg = 1, since = GetGameTimer() }
 end
 
-local function keepRunning(p)
+local function keepRunning(street, p, alarm)
     local r, ped, now = p.running, p.ped, GetGameTimer()
     local at = GetEntityCoords(ped)
+    if isStuck(p, at) then
+        local from = openPoint(street.ways, at)
+        if from then
+            local to = farFrom(street.ways, from, alarm or at.xy, Life.Dice(p.seed, 31 + p.stuck))
+            r.points, r.leg, r.told = wayBetween(street.ways, from, to), 1, nil
+        end
+    end
     while r.leg < #r.points and #(at.xy - r.points[r.leg].xy) < 1.2 do r.leg, r.told = r.leg + 1, nil end
     if not r.told or now - r.told > 4000 then
         r.told = now
@@ -791,7 +839,7 @@ local function tend(street, p, me, clock, alarm, taken)
         if wet and p.rain.leave then return false end
         local roof = wet and p.rain.roof
         local here = roof and tostring(roof) or p.spot
-        if p.leaving or here and taken[here] then return false end
+        if p.leaving or here and (taken[here] or street.bad[here]) then return false end
         local spot = roof and roof.at.xyz or p.at and p.at.xyz
         if not spot then
             local part, into = partAt(street, p, clock)
@@ -811,6 +859,24 @@ local function tend(street, p, me, clock, alarm, taken)
     local far = #(me - at)
     if far > OUT then
         remove(p)
+    elseif GetEntityVelocity(ped).z < -3.0 then
+        -- no floor under them after all: gone before they scream, and nobody is put there again
+        lib.print.info(('street: %s (%s) fell at %.1f, %.1f, %.1f'):format(p.model, p.kind, at.x, at.y, at.z))
+        if p.here and not p.trip then street.bad[p.here] = true end
+        remove(p)
+    elseif p.shown and not p.running and (p.trip and not p.trip.turn or p.stops and not p.there and not (p.wet and p.rain.roof)) and isStuck(p, at) then
+        -- first another way, then down the street, then gone
+        local trip = p.trip
+        if p.stuck == 1 then
+            if trip then setOff(street, p, trip.goal, trip.point, trip.pace)
+            else setOff(street, p, p.part.place.at, p.part.place.point or nearestPoint(street.ways, p.part.place.at.xyz), p.run and 2.0 or 1.0) end
+        elseif p.stuck == 2 then
+            local from = openPoint(street.ways, at)
+            if from then setOff(street, p, nil, farFrom(street.ways, from, at.xy, Life.Dice(p.seed, 53)), trip and trip.pace or 1.0)
+            else vanish(p) end
+        else
+            vanish(p)
+        end
     elseif not p.shown then
         local brolly = p.wet and p.rain.brolly
         if brolly then holdBrolly(p) end
@@ -833,7 +899,7 @@ local function tend(street, p, me, clock, alarm, taken)
             remove(p)
         end
     elseif p.running then
-        keepRunning(p)
+        keepRunning(street, p, alarm)
         if not IsEntityOnScreen(ped) or far > 50.0 or GetGameTimer() - p.running.since > 30000 then remove(p) end
     elseif alarm and #(at.xy - alarm) < SCARED then
         runFrom(street, p, alarm)
@@ -937,7 +1003,7 @@ local open, blocks = {}, {}
 
 local function runStreet(id, street)
     street.people, street.state, street.fresh = {}, nil, true
-    street.raining, street.turned = nil, nil
+    street.raining, street.turned, street.bad = nil, nil, {}
     local since, tick, called = GetGameTimer(), 0, 0
     while #(GetEntityCoords(PlayerPedId()) - street.data.centre) < street.data.reach do
         local ped = PlayerPedId()
