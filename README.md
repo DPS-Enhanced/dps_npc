@@ -239,7 +239,7 @@ A street is a neighbourhood with people of its own. The first is Little Italy, f
 - When a player within 130 m of the middle has a gun out, everybody within 60 m of it runs. They come back 90
   seconds after the last gun was seen. The server checks the gun and the place itself.
 - Rain: in `RAIN` and `THUNDER` everybody looks up, and 10 to 32 seconds later hurries to the nearest roof, at most
-  75 m on foot. `little_italy_rain.lua` holds 85 measured places. Whoever finds none goes home, the family always. Nearly half
+  122 m (400 ft) on foot. `little_italy_rain.lua` holds 115 measured places. Two in three hold their arms over their head on the way. Whoever finds none goes home, the family always. Nearly half
   of the walkers and the women at the curb put up an umbrella. Guards and the food truck stay. When it is dry again
   they walk back to their table or corner. The server reads the weather from `night_natural_disasters`; without it
   there is no rain for the street. To try it: `/weather RAIN`.
@@ -288,6 +288,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.6.0** More people run for cover when it rains, up to 400 ft away, and wait there in groups until it is dry. The first drops get a reaction, most hold their arms over their head as they run, and they shake the water off under the roof. Not seen in game yet.
 - **0.5.4** Two path points had no height, so nobody came out at all.
 - **0.5.3** People no longer walk into a wall: every walk starts at a point with nothing in between, and the terrace is joined to the street by its stairs. Dry places have room for a body. Not seen in game yet.
 - **0.5.2** Nobody from the old map falls through Little Italy any more, and the list of people is sent much smaller. Five fewer guests on the terrace. The game no longer makes `a_m_m_stlat_02`. Not seen in game yet.

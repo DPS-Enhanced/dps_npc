@@ -12,11 +12,17 @@ local POP <const> = 22.0                        -- metres: nobody appears or goe
 local PATIENCE <const> = 20000                  -- ms after which it happens anyway, softly
 local SCARED <const> = 60.0                     -- metres from a gun
 local SIT_BACK <const> = 0.09                   -- metres the animation sits further forward than the seat
-local SHELTER <const> = 75.0                    -- metres on foot: a roof further away is not looked for
+local SHELTER <const> = 122.0                   -- metres on foot: a roof further away is not looked for
 local HURRY <const> = 2.0                       -- pace in the rain
 local START <const>, STOP <const> = { 10000, 32000 }, { 15000, 70000 }  -- ms after the change: when each of them moves
 local BROLLY <const>, HOLD <const> = `p_amb_brolly_01`, 'amb@world_human_drinking@coffee@male@base'
 local STUCK <const> = 3500                      -- ms on one spot while walking: another way is taken
+-- The game's own way to walk in the rain without an umbrella: arms up over the head. `base` is the loop.
+local COVER <const> = { m = { 'amb@code_human_wander_rain@male_a@base', 'amb@code_human_wander_rain@male_b@base' }, f = { 'amb@code_human_wander_rain@female@base' } }
+local GESTURES <const> = { m = 'gestures@m@standing@casual', f = 'gestures@f@standing@casual' }
+-- What the first drops get out of somebody, and what they do once they are under a roof: { clip, ms }.
+local DROPS <const> = { { 'gesture_damn', 2000 }, { 'gesture_why', 1000 }, { 'gesture_shrug_hard', 1000 }, { 'gesture_displeased', 2000 } }
+local SHAKE <const> = { 'reaction@shake_it_off@', 'dustoff', 2000 }
 local WORLD <const>, THINGS <const> = 1, 16
 
 -- People who live on the street do not live on this one.
@@ -90,8 +96,42 @@ local function fold(p)
     if p.ped and DoesEntityExist(p.ped) then StopAnimTask(p.ped, HOLD, 'base', 2.0) end
 end
 
+-- One thing done once with the upper body, over whatever the rest of them does.
+local function doOnce(ped, dict, clip, ms)
+    CreateThread(function()
+        if not lib.requestAnimDict(dict, 2000) then return end
+        if DoesEntityExist(ped) then TaskPlayAnim(ped, dict, clip, 4.0, -4.0, ms, 48, 0.0, false, false, false) end
+        RemoveAnimDict(dict)
+    end)
+end
+
+local function sexOf(ped)
+    return IsPedMale(ped) and 'm' or 'f'
+end
+
+-- Arms over the head on the way through the rain. Two in three do it; the others only hurry.
+local function duck(p)
+    if p.kid then return end
+    local roll = Life.Dice(p.seed, 61)
+    if roll(3) == 3 then return end
+    local sets = COVER[sexOf(p.ped)]
+    local dict = sets[roll(#sets)]
+    if not HasAnimDictLoaded(dict) then return RequestAnimDict(dict) end
+    if not IsEntityPlayingAnim(p.ped, dict, 'base', 3) then
+        TaskPlayAnim(p.ped, dict, 'base', 4.0, -4.0, -1, 49, 0.0, false, false, false)
+    end
+    p.duck = dict
+end
+
+local function armsDown(p)
+    if not p.duck then return end
+    if p.ped and DoesEntityExist(p.ped) then StopAnimTask(p.ped, p.duck, 'base', 3.0) end
+    p.duck = nil
+end
+
 local function remove(p)
     fold(p)
+    p.duck = nil
     if p.ped then
         Life.Rest(p.ped)
         if DoesEntityExist(p.ped) then DeleteEntity(p.ped) end
@@ -283,6 +323,7 @@ local function personOf(street, entry, seed, day)
     local regular = entry.k == 'regular' or entry.k == 'round' or entry.k == 'toddler'
     local p = { kind = entry.k, model = entry.m, seed = (regular and hash or hash ~ seed) & 0x7FFFFFFF }
     local kid = entry.k == 'toddler' or entry.r == 'boy'
+    p.kid = kid or entry.k == 'family'
     if not kid then p.clothes = regular and (hash ~ (day or 0) * 7919) & 0x7FFFFFFF or p.seed end
     local function place(at, sits, talk, side)
         p.at, p.sits = at, sits
@@ -653,6 +694,7 @@ end
 local function goOn(p)
     local trip, ped, now = p.trip, p.ped, GetGameTimer()
     local at, goal = GetEntityCoords(ped), trip.goal
+    if p.wet and trip.pace == HURRY and not trip.turn then duck(p) end
     if trip.turn then return now - trip.turn > 900 end
     while trip.leg < #trip.points and #(at.xy - trip.points[trip.leg].xy) < 1.0 do trip.leg, trip.told = trip.leg + 1, nil end
     local to, last = trip.points[trip.leg], trip.leg >= #trip.points
@@ -665,6 +707,7 @@ local function goOn(p)
     if last and (left < (goal and 0.45 or 1.0) or trip.close and now - trip.close > 5000) then
         if not goal then return true end
         trip.turn = now
+        armsDown(p)
         ClearPedTasks(ped)
         TaskAchieveHeading(ped, goal.w, 900)
     elseif goal and now - trip.since > 60000 and not IsEntityOnScreen(ped) then
@@ -725,6 +768,7 @@ end
 local function toDry(street, p, clock)
     local ped = p.ped
     p.wet = false
+    armsDown(p)
     if p.rain.brolly then
         fold(p)
         if p.stops then
@@ -746,9 +790,11 @@ end
 local function arrive(street, p, clock)
     local ped, goal = p.ped, p.trip.goal
     p.trip, p.stuck = nil, nil
+    armsDown(p)
     if p.wet then
         ClearPedTasks(ped)
         Life.Live(ped, { role = 'shelter', seed = p.seed })
+        if Life.Dice(p.seed, 67)(100) <= 60 then doOnce(ped, SHAKE[1], SHAKE[2], SHAKE[3]) end
     elseif p.stops then
         local home, part = homeOf(street, p, clock)
         if home ~= goal then return setOff(street, p, home, nearestPoint(street.ways, home.xyz), 1.0) end
@@ -767,6 +813,7 @@ local function runFrom(street, p, alarm)
     Life.Rest(ped)
     fold(p)
     p.trip = nil
+    armsDown(p)
     local from = startPoint(street, p)
     standUp(p)
     p.moved = nil
@@ -933,6 +980,11 @@ local function tend(street, p, me, clock, alarm, taken)
             p.sky = GetGameTimer()
             local ahead = GetOffsetFromEntityInWorldCoords(ped, 0.0, 6.0, 6.0)
             TaskLookAtCoord(ped, ahead.x, ahead.y, ahead.z, 3500, 2048, 3)
+            local roll = Life.Dice(p.seed, 71)
+            if not p.seated and not p.kid and roll(100) <= 55 then
+                local drop = DROPS[roll(#DROPS)]
+                doOnce(ped, GESTURES[sexOf(ped)], drop[1], drop[2])
+            end
         end
         if p.wet then holdBrolly(p) end
         if p.stops then
@@ -1041,6 +1093,7 @@ local function runStreet(id, street)
     for _, p in ipairs(street.people) do remove(p) end
     street.people = {}
     RemoveAnimDict(HOLD)
+    for _, sets in pairs(COVER) do for _, dict in ipairs(sets) do RemoveAnimDict(dict) end end
     SetModelAsNoLongerNeeded(BROLLY)
 end
 
