@@ -288,6 +288,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.5.4** Two path points had no height, so nobody came out at all.
 - **0.5.3** People no longer walk into a wall: every walk starts at a point with nothing in between, and the terrace is joined to the street by its stairs. Dry places have room for a body. Not seen in game yet.
 - **0.5.2** Nobody from the old map falls through Little Italy any more, and the list of people is sent much smaller. Five fewer guests on the terrace. The game no longer makes `a_m_m_stlat_02`. Not seen in game yet.
 - **0.5.1** Five fewer guests at the restaurant on the square. Not seen in game yet.
