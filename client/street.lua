@@ -1161,8 +1161,8 @@ local function runStreet(id, street)
             street.raining = raining
         end
         alarm = alarm and vec2(alarm.x, alarm.y)
-        -- The children and their family go by the clock this player sees. The server only works out
-        -- the hour, and is wrong when a script or an admin has set another time.
+        -- The children and their family go by the clock this player sees: the server follows it, but
+        -- a moment later when a script or an admin has set another time.
         local hour = GetClockHours()
         if hour < 7 or hour >= 20 then
             for _, p in ipairs(street.people) do if p.homeByDark then p.leaving = true end end
