@@ -288,6 +288,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.6.7** The game makes no people of its own on our streets. Before, its doubles of our people were deleted every three seconds and it kept making new ones, each a new networked entity for the server. Now it is switched off once when you come near, and on again when you leave. Cars still drive. Not seen in game yet.
 - **0.6.6** They go home: at closing time the regulars, and some of the others, walk up the dead end alley and in at a door. In the morning they come out of it. Not seen in game yet.
 - **0.6.5** The terrace table has another guest, because Lenny works the street now. Not seen in game yet.
 - **0.6.4** The man who guards the table on the terrace has another face. Not seen in game yet.

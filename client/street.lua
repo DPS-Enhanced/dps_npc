@@ -1074,6 +1074,18 @@ local function tend(street, p, me, clock, alarm, taken)
     return false
 end
 
+-- A driver may still come by: never one with a face of ours.
+---@param street table
+---@param models table<integer, true>?
+local function keepFaces(street, models)
+    for hash in pairs(street.models or {}) do
+        if not (models and models[hash]) then SetPedModelIsSuppressed(hash, false) end
+    end
+    for hash in pairs(models or {}) do SetPedModelIsSuppressed(hash, true) end
+    for _, hash in ipairs(NEVER) do SetPedModelIsSuppressed(hash, true) end
+    street.models = models
+end
+
 -- ============================================
 -- The street
 -- ============================================
@@ -1105,17 +1117,29 @@ local function readList(street, state)
         keep[#keep + 1] = p
     end
     street.people = keep
-    street.models = {}
-    for _, p in ipairs(keep) do street.models[joaat(p.model)] = true end
-    for _, model in ipairs(ROUGH) do street.models[joaat(model)] = true end
+    local models = {}
+    for _, p in ipairs(keep) do models[joaat(p.model)] = true end
+    for _, model in ipairs(ROUGH) do models[joaat(model)] = true end
+    keepFaces(street, models)
 end
 
--- The game's own people who look like one of ours go when nobody looks.
-local function sendDoublesAway(street, me)
+-- On one of our streets the game makes no people of its own. It is switched off once when you come
+-- near and on again when you leave, so nothing is made and deleted over and over.
+local QUIET <const> = 15000     -- the ones already there go in the first seconds, when nobody looks
+local hushed = 0                -- streets of ours near you
+
+---@param on boolean
+local function hush(on)
+    hushed = math.max(0, hushed + (on and 1 or -1))
+    SetPedPopulationBudget(hushed > 0 and 0 or 3)
+end
+
+local function sendAmbientAway(street, me)
     for _, ped in ipairs(GetGamePool('CPed')) do
-        if street.models[GetEntityModel(ped)] and not IsPedAPlayer(ped) then
-            local kind, at = GetEntityPopulationType(ped), GetEntityCoords(ped)
-            if kind >= 2 and kind <= 5 and #(at - street.data.centre) < 130.0 and (not IsEntityOnScreen(ped) or #(at - me) > 60.0)
+        local kind = not IsPedAPlayer(ped) and GetEntityPopulationType(ped) or 0
+        if kind >= 2 and kind <= 5 and IsPedHuman(ped) and not IsPedInAnyVehicle(ped, true) then
+            local at = GetEntityCoords(ped)
+            if #(at - street.data.centre) < 130.0 and (not IsEntityOnScreen(ped) or #(at - me) > 60.0)
                 and (not NetworkGetEntityIsNetworked(ped) or NetworkHasControlOfEntity(ped)) then
                 SetEntityAsMissionEntity(ped, true, true)
                 DeleteEntity(ped)
@@ -1130,6 +1154,7 @@ local function runStreet(id, street)
     street.people, street.state, street.fresh = {}, nil, true
     street.raining, street.turned, street.bad = nil, nil, {}
     local since, tick, called = GetGameTimer(), 0, 0
+    hush(true)
     while #(GetEntityCoords(PlayerPedId()) - street.data.centre) < street.data.reach do
         local ped = PlayerPedId()
         local me, clock = GetEntityCoords(ped), GetNetworkTimeAccurate()
@@ -1163,12 +1188,14 @@ local function runStreet(id, street)
             end
             if p.leaving and not p.ped then table.remove(street.people, i) end
         end
-        if tick % 10 == 0 and street.models then sendDoublesAway(street, me) end
+        if tick % 10 == 0 and GetGameTimer() - since < QUIET then sendAmbientAway(street, me) end
         -- somebody who starts right here sees everybody come in at once, not one by one
         if street.fresh and GetGameTimer() - since > 15000 then street.fresh = false end
         tick = tick + 1
         Wait(300)
     end
+    hush(false)
+    keepFaces(street)
     for _, p in ipairs(street.people) do remove(p) end
     street.people = {}
     RemoveAnimDict(HOLD)
@@ -1205,7 +1232,9 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
+    if hushed > 0 then SetPedPopulationBudget(3) end
     for _, street in pairs(open) do
+        keepFaces(street)
         for _, p in ipairs(street.people) do remove(p) end
     end
     for _, id in ipairs(blocks) do RemoveScenarioBlockingArea(id, false) end
