@@ -16,8 +16,9 @@ local UNARMED <const> = joaat('WEAPON_UNARMED') & 0xFFFFFFFF
 local streets = {}      -- [id] = { data =, time =, looks =, calmAt = }
 local lastCall = {}     -- [player] = when their game last raised an alarm
 
--- The time every player sees: 7:00 when the server starts, and two real seconds are one minute.
-local function hourNow() return ((7 * 60 + GetGameTimer() // 2000) % 1440) // 60 end
+-- The time players see, `/noon` and `/time` included: dps_core keeps the clock.
+local function minutesNow() return exports.dps_core:GameMinutes() end
+local function hourNow() return minutesNow() % 1440 // 60 end
 
 local function isBetween(hour, from, till)
     return from < till and hour >= from and hour < till or from > till and (hour >= from or hour < till)
@@ -205,7 +206,7 @@ local function look(id, street)
     end
     street.people = people
     -- the regulars put on something else every day; the day turns at four in the morning
-    local day = (7 * 60 - 4 * 60 + GetGameTimer() // 2000) // 1440
+    local day = (minutesNow() - 4 * 60) // 1440
     GlobalState['street:' .. id] = { seed = street.seed, time = time.name, day = day, people = StreetList.Pack(data, people) }
     lib.print.info(('street %s: %s, %d people out'):format(id, time.name, #people))
 end
@@ -258,9 +259,12 @@ CreateThread(function()
         streets[id] = { data = lib.load('data.streets.' .. id), looks = 0 }
         GlobalState['streetAlarm:' .. id] = nil
     end
-    local wait = 0
+    local wait, hour = 0, nil
     while true do
         lookUp()
+        -- a new hour, or somebody set another time
+        local now = hourNow()
+        if now ~= hour then hour, wait = now, 0 end
         for id, street in pairs(streets) do
             if street.calmAt and GetGameTimer() > street.calmAt then
                 street.calmAt = nil
