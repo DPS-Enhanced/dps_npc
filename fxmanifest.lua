@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps_npc'
 author 'DPS'
 description 'The shared core for DPS NPC scripts: one gang list, one roster of recurring characters, a registry of managed peds, natural behaviour, one pocket generator, rate limited alerts and one ped budget.'
-version '0.6.6'
+version '0.6.8'
 license 'GPL-3.0'
 
 shared_scripts {
@@ -32,6 +32,7 @@ client_scripts {
     'client/registry.lua',
     'client/life.lua',
     'shared/street.lua',
+    'client/density.lua',
     'client/street.lua',
 }
 
