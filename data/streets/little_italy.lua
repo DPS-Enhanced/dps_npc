@@ -15,11 +15,11 @@ return {
     -- feet. line: waiting at the club door. walkers: going from place to place. mob: % of the men
     -- who look the part.
     times = {
-        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 0, groups = 1, line = 0, walkers = 1, club = true, curb = 2 },
-        { name = 'morning', from = 7,  till = 11, mob = 85,  seats = 2, benches = 1, groups = 2, line = 0, walkers = 2, restaurant = 2, square = 1 },
+        { name = 'late',    from = 2,  till = 7,  mob = 100, seats = 0, benches = 2, groups = 5, line = 0, walkers = 5, club = true, curb = 3 },
+        { name = 'morning', from = 7,  till = 11, mob = 85,  seats = 2, benches = 3, groups = 4, line = 0, walkers = 5, restaurant = 2, square = 3 },
         { name = 'day',     from = 11, till = 20, mob = 90,  seats = 2, benches = 1, groups = 1, line = 0, walkers = 2, family = true, restaurant = 4, square = 2 },
         { name = 'evening', from = 20, till = 22, mob = 100, seats = 2, benches = 0, groups = 2, line = 2, walkers = 2, club = true, restaurant = 5, curb = 2, square = 3 },
-        { name = 'night',   from = 22, till = 2,  mob = 100, seats = 2, benches = 0, groups = 2, line = 3, walkers = 2, club = true, curb = 3, square = 1 },
+        { name = 'night',   from = 22, till = 2,  mob = 100, seats = 2, benches = 2, groups = 5, line = 4, walkers = 5, club = true, curb = 3, square = 3 },
     },
 
     -- The same people every day.
