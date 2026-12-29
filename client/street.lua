@@ -1123,16 +1123,9 @@ local function readList(street, state)
     keepFaces(street, models)
 end
 
--- On one of our streets the game makes no people of its own. It is switched off once when you come
--- near and on again when you leave, so nothing is made and deleted over and over.
-local QUIET <const> = 15000     -- the ones already there go in the first seconds, when nobody looks
-local hushed = 0                -- streets of ours near you
-
----@param on boolean
-local function hush(on)
-    hushed = math.max(0, hushed + (on and 1 or -1))
-    SetPedPopulationBudget(hushed > 0 and 0 or 3)
-end
+-- On one of our streets the game makes no people of its own and fewer cars (client/density.lua). The
+-- people already there go in the first seconds, when nobody looks.
+local QUIET <const> = 15000
 
 local function sendAmbientAway(street, me)
     for _, ped in ipairs(GetGamePool('CPed')) do
@@ -1154,7 +1147,7 @@ local function runStreet(id, street)
     street.people, street.state, street.fresh = {}, nil, true
     street.raining, street.turned, street.bad = nil, nil, {}
     local since, tick, called = GetGameTimer(), 0, 0
-    hush(true)
+    Density.Scene(true)
     while #(GetEntityCoords(PlayerPedId()) - street.data.centre) < street.data.reach do
         local ped = PlayerPedId()
         local me, clock = GetEntityCoords(ped), GetNetworkTimeAccurate()
@@ -1194,7 +1187,7 @@ local function runStreet(id, street)
         tick = tick + 1
         Wait(300)
     end
-    hush(false)
+    Density.Scene(false)
     keepFaces(street)
     for _, p in ipairs(street.people) do remove(p) end
     street.people = {}
@@ -1232,7 +1225,6 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    if hushed > 0 then SetPedPopulationBudget(3) end
     for _, street in pairs(open) do
         keepFaces(street)
         for _, p in ipairs(street.people) do remove(p) end
