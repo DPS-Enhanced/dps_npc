@@ -288,6 +288,7 @@ lists, so check a list has entries before picking from it.
 
 ## Recent changes
 
+- **0.6.11** Walking into Little Italy costs less: a chair that has not loaded is not felt for again and again, and the work is spread over more frames. Not seen in game yet.
 - **0.6.10** The clock moved to `dps_core` (0.10.0 or newer), so other scripts can use the same one.
 - **0.6.9** The street goes by the time players see, `/noon` and `/time` included. Before, it kept its own clock. More of our own people out late at night (about 20), at night (38) and in the morning (30 to 41). Not seen in game yet.
 - **0.6.8** The game makes fewer people and cars of its own: 60 percent in the city, and on our streets no people and a third of the cars, parked cars too. The switch of 0.6.7 did not stop them all, so it is gone. Not seen in game yet.
