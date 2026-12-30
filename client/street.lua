@@ -24,6 +24,10 @@ local GESTURES <const> = { m = 'gestures@m@standing@casual', f = 'gestures@f@sta
 local DROPS <const> = { { 'gesture_damn', 2000 }, { 'gesture_why', 1000 }, { 'gesture_shrug_hard', 1000 }, { 'gesture_displeased', 2000 } }
 local SHAKE <const> = { 'reaction@shake_it_off@', 'dustoff', 2000 }
 local WORLD <const>, THINGS <const> = 1, 16
+-- Feeling for a chair is slow work. One try a frame, this many in a round, and this long (ms) before
+-- somebody whose chair or floor has not loaded is tried again.
+local TRIES <const>, AGAIN <const> = 4, 2000
+local SHARE <const> = 12                        -- people looked after in one frame
 -- Going home: spread over this long (ms), given up after that long, and % of the passers-by who live here.
 local SPREAD <const>, LATE <const>, STAYS <const> = 45000, 240000, 35
 
@@ -144,7 +148,7 @@ local function remove(p)
 end
 
 -- The seat, felt from its front edge back to the backrest: how far ahead of the middle the hips go,
--- and its height. nil when nothing there can be felt.
+-- its height, and how far ahead its middle is. nil when nothing there can be felt.
 local function feelSeat(x, y, floor, ahead)
     local front, back, z
     for step = 0, 22 do
@@ -158,14 +162,27 @@ local function feelSeat(x, y, floor, ahead)
             break
         end
     end
-    if front then return math.max(back + 0.2, front - 0.45), z end
+    if front then return math.max(back + 0.2, front - 0.45), z, (front + back) / 2 end
 end
 
 -- Where the body goes on a seat. `sure`: do not wait for a chair that has not loaded.
+-- A chair does not move: felt once all over, and after that only whether it is there.
+local felt = {}
 local function onSeat(at, floor, sure)
     local h = math.rad(at.w)
     local ahead = vec2(-math.sin(h), math.cos(h))
-    local out, seat = feelSeat(at.x, at.y, floor, ahead)
+    local key = ('%.2f %.2f %.0f'):format(at.x, at.y, at.w)
+    local known, out, seat = felt[key], nil, nil
+    if known then
+        local x, y = at.x + ahead.x * known.mid, at.y + ahead.y * known.mid
+        local hit, there = probe(x, y, floor + 1.6, x, y, floor + 0.15, WORLD + THINGS)
+        local up = hit and there.z - floor or 0.0
+        if sure or up > 0.3 and up < 0.62 then out, seat = known.out, known.seat end
+    else
+        local mid
+        out, seat, mid = feelSeat(at.x, at.y, floor, ahead)
+        if out then felt[key] = { out = out, seat = seat, mid = mid } end
+    end
     if not out and not sure then return end
     out, seat = out or 0.05, seat or floor + 0.45
     return vec3(at.x + ahead.x * (out - SIT_BACK), at.y + ahead.y * (out - SIT_BACK), seat)
@@ -927,7 +944,7 @@ local function goHome(street, p)
     return true
 end
 
--- Returns true when somebody was made: one at a time, so it never costs a frame.
+-- Returns true when somebody was made, and 'later' when their chair or floor has not loaded.
 local function tend(street, p, me, clock, alarm, taken)
     if not p.ped then
         local wet = isWet(street, p)
@@ -954,9 +971,11 @@ local function tend(street, p, me, clock, alarm, taken)
             spot = part.points and along(part, into) or part.place.at.xyz
         end
         if #(me - spot) > IN or alarm and #(spot.xy - alarm) < SCARED + 10.0 then return false end
+        if p.again and GetGameTimer() < p.again and #(me - spot) > 15.0 then return false end
         if not street.fresh and not unseen(p, me, spot) then return false end
         make(street, p, clock, wet)
-        return p.ped ~= nil
+        p.again = not p.ped and GetGameTimer() + AGAIN or nil
+        return p.ped and true or 'later'
     end
     local ped = p.ped
     if not DoesEntityExist(ped) then
@@ -1173,11 +1192,18 @@ local function runStreet(id, street)
         end
         local taken = {}
         for _, p in ipairs(street.people) do if p.ped and p.here then taken[p.here] = true end end
-        local made = 0
+        local made, tried, seen = 0, 0, 0
         for i = #street.people, 1, -1 do
             local p = street.people[i]
-            if p.ped or made < 2 then
-                if tend(street, p, me, clock, alarm, taken) then made = made + 1 end
+            if p.ped or made < 2 and tried < TRIES then
+                local new = tend(street, p, me, clock, alarm, taken)
+                if new then
+                    if new == true then made = made + 1 else tried = tried + 1 end
+                    if p.here then taken[p.here] = true end
+                end
+                seen = seen + 1
+                -- never all of it in one frame
+                if new or seen % SHARE == 0 then Wait(0) end
             end
             if p.leaving and not p.ped then table.remove(street.people, i) end
         end
